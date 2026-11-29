@@ -96,6 +96,58 @@ To maintain consistency across the documentation:
 
 These conventions may evolve as the research project progresses. Any changes should be applied consistently across the repository.
 
+## 6. AI Usage Disclosure
+
+To maintain transparency and academic integrity, the use of AI tools must be documented in the weekly research log whenever AI assistance contributes to research activities or project development.
+
+### 6.1. Tools Used
+
+List the AI tools used during the reporting week, including their names and subscription tiers when known.
+
+Examples:
+- ChatGPT (Free).
+- Claude (Free).
+- GitHub Copilot (if applicable).
+
+Only include tools that were actually used during the reporting period.
+
+### 6.2. Purpose of AI Assistance
+
+Briefly describe how AI tools supported the research process. Relevant activities may include:
+
+- Research planning, task prioritization, and interpretation of supervisor feedback.
+- Step-by-step technical guidance for environment setup, repository management, and software development.
+- Explanation of research methods, statistical concepts, causal inference, and uplift modeling.
+- Guidance on data analysis, implementation, debugging, and testing.
+- Reviewing and improving the clarity and structure of research documentation.
+
+The disclosure should describe the actual assistance received rather than making general claims about AI capabilities.
+
+### 6.3. Student Verification and Responsibility
+
+Document how AI-generated suggestions and outputs were reviewed and verified.
+
+Examples include:
+
+- Cross-checking AI suggestions against academic literature, official technical documentation, and supervisor requirements.
+- Independently implementing and executing code, notebooks, and experiments.
+- Reviewing and modifying AI-assisted code before integrating it into the repository.
+- Verifying analytical results against the original data and reproducible execution outputs.
+- Running relevant unit tests, smoke tests, and reproducibility checks.
+- Taking responsibility for research decisions, methodological choices, result interpretation, and the final thesis content.
+
+AI tools are used as supporting tools and do not replace the student's independent research, critical judgment, or responsibility for the submitted work.
+
+### 6.4. Reporting Principles
+
+- Disclose AI assistance accurately and honestly.
+- Do not claim that AI-generated code, analysis, or results have been independently verified unless verification was actually performed.
+- Distinguish AI-provided suggestions from decisions made by the student.
+- Do not include confidential information, credentials, private datasets, or other restricted research materials in AI tools.
+- Follow the university's academic integrity requirements and the supervisor's instructions regarding AI usage.
+
+If no AI tools were used during a reporting week, explicitly state: `No AI tools were used during this reporting period.`
+
 ---
 
 # Appendix A. Weekly Research Log Template
@@ -132,6 +184,17 @@ Copy the following template when creating a new weekly research log.
 - Web Development: _
 - Writing: _
 - **Total: _**
+
+## AI Usage Disclosure
+
+### Tools Used
+- ...
+
+### Purpose of AI Assistance
+- ...
+
+### Student Verification and Responsibility
+- ...
 
 ## Questions for the Supervisor
 - ...
