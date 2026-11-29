@@ -1,33 +1,41 @@
 # D-001: Thiết kế so sánh cho bộ Hillstrom
 
-Ngày: 26/11/2026 | Trạng thái: Đã chốt, chờ Thầy góp ý
-Liên quan: G-24.11.26 (Mục 3.3, 6.3); notebook 01_hillstrom_eda; RQ1, RQ2
+Ngày: 26/11/2026 (Cập nhật: 29/11/2026) | Trạng thái: Đã chốt theo góp ý của Thầy  
+Liên quan: G-24.11.26 (Mục 3); notebook `01_hillstrom_eda.ipynb`; RQ1, RQ2; Issue #1
 
 ## Bối cảnh
-Hillstrom có 3 nhóm (email nam, email nữ, không gửi) và 3 biến kết quả. Cần chốt cặp so sánh nhị phân và biến kết quả cho RQ1, RQ2 trước khi huấn luyện mô hình.
+Hillstrom có 3 nhóm (email hàng nam, email hàng nữ, không gửi email / đối chứng) và 3 biến kết quả (visit, conversion, spend). Cần chốt cặp so sánh nhị phân và vai trò của từng biến kết quả cho RQ1, RQ2 trước khi huấn luyện mô hình.
 
 ## Các phương án
-1. Email nam vs đối chứng
-2. Email nữ vs đối chứng
-3. Gộp hai email vs đối chứng
+1. **Email nam vs đối chứng**
+2. **Email nữ vs đối chứng**
+3. **Gộp hai email vs đối chứng**
 
 ## Quyết định
-- Cặp chính: email nam vs đối chứng. Cặp phụ để kiểm tra khái quát: email nữ vs đối chứng.
-- Không gộp hai email làm cặp chính.
-- Biến kết quả huấn luyện và đánh giá chính: visit. Conversion và spend dùng cho phân tích lợi nhuận và độ nhạy.
+- **Cặp so sánh chính:** Email hàng nam so với đối chứng (`men vs control`).
+- **Cặp so sánh phụ:** Email hàng nữ so với đối chứng (`women vs control`) để kiểm tra tính khái quát và độ ổn định (robustness check), tránh thiên lệch cherry-picking.
+- **Không gộp hai loại email:** Hai chiến dịch email quảng bá hai danh mục sản phẩm khác nhau và hướng đến hành vi khác nhau; gộp chung sẽ vi phạm giả định can thiệp đồng nhất.
+- **Phân định vai trò biến kết quả:**
+  - **RQ2 (So sánh phương pháp uplift và độ ổn định):** Dùng biến `visit` làm mục tiêu huấn luyện và đánh giá (Qini, AUUC trên visit).
+  - **RQ1 (Chính sách nào tạo ra lợi nhuận cao nhất):** Đánh giá bắt buộc dựa trên kết quả quan sát của `conversion` hoặc `spend` qua công thức lợi nhuận thực tế $\Pi(S)$.
+  - **RQ1 bổ sung:** Khảo sát xem chính sách xếp hạng theo uplift của biến đại diện (proxy) `visit` có thực sự chuyển hóa thành lợi nhuận gia tăng trên conversion và spend hay không.
 
-## Lý do và bằng chứng (notebook 01_hillstrom_eda)
-- Ngẫu nhiên hóa đạt: |SMD| tối đa 0,016; mọi p-value > 0,35
-- ATE email nam: visit +7,66 điểm %, conversion +0,68 điểm %, spend +0,77. Email nữ: +4,52, +0,31, +0,42. Khoảng tin cậy 95% đều không chứa 0
-- Email nam có hiệu ứng lớn hơn và nhiều sự kiện hơn (267 đơn mua so với 122 ở đối chứng, 189 ở email nữ)
-- Hai email quảng bá hai danh mục khác nhau, hiệu ứng khác nhau; gộp là giả định cùng một can thiệp
-- Conversion hiếm (đối chứng 122 đơn) nên ước lượng uplift trên conversion sẽ nhiễu; visit có nhiều sự kiện hơn (khoảng 2.260 ở đối chứng)
+## Lý do và bằng chứng (Cập nhật theo góp ý của Thầy)
+1. **Lý do chọn cặp email nam:**
+   - Trong bài toán uplift, tiêu chí quan trọng để chọn can thiệp không phải là ATE lớn, mà là tính ổn định của ước lượng.
+   - Nhóm email nam ghi nhận **nhiều sự kiện mua hàng thực tế hơn** (267 đơn so với 189 đơn ở nhóm email nữ), giúp giảm phương sai và cho ước lượng uplift ổn định hơn với cùng quy mô mẫu (~21.300 khách mỗi nhóm).
+   - Cặp email nữ vẫn được thực nghiệm và báo cáo đầy đủ như đã cam kết.
+2. **Bằng chứng kiểm tra dị biệt hiệu ứng (Subgroup Analysis & Interaction Tests):**
+   - Phân tích theo nhóm con cho thấy hiệu ứng ghé thăm website (`visit`) của email nam dao động trong khoảng 6,1% - 9,9% (nhóm `mens`: 7,1% vs 8,2%; `womens`: 6,9% vs 8,3%; `newbie`: 7,8% vs 7,5%; `channel`: 7,6% - 8,3%; `history_segment`: 6,8% - 9,9%).
+   - Phần lớn các khoảng tin cậy 95% của các nhóm con chồng lấn nhau; kiểm định tương tác $T \times X$ chỉ ghi nhận xu hướng ở `history_segment` và `womens`.
+   - Kết luận: Dị biệt hiệu ứng trên Hillstrom ở mức vừa phải. Do đó, mô hình uplift trên Hillstrom có thể chỉ vượt qua ngẫu nhiên ở mức khiêm tốn. Đây là căn cứ thực nghiệm quan trọng khẳng định **X5 RetailHero** (với lịch sử giao dịch phong phú) mới là bộ dữ liệu chính của đề tài.
+3. **Lý do chọn biến visit cho RQ2 và conversion/spend cho RQ1:**
+   - Tỷ lệ conversion toàn bộ tập chỉ đạt 0,90% (đối chứng chỉ có 122 đơn). Nếu huấn luyện uplift trực tiếp trên conversion, tín hiệu rất yếu, phương sai mô hình lớn, khó so sánh công bằng giữa các thuật toán ở RQ2. Biến `visit` (14,7%, hơn 3.100 sự kiện) cung cấp đủ tín hiệu để so sánh năng lực phân tách của các phương pháp (S-Learner, T-Learner, X-Learner, Causal Forest).
+   - Tuy nhiên, trong công thức lợi nhuận $\Delta \Pi(i) = \tau(i) m - \delta p_T(i) - c$, $\tau$ và $p_T$ phải gắn với việc mua hàng. Do đó, đánh giá kinh tế ở RQ1 bắt buộc phải quy đổi và đo lường trên `conversion` và `spend` quan sát được.
 
 ## Hệ quả và hạn chế
-- Visit là biến thay thế, chưa phải doanh thu; mô hình lợi nhuận dùng conversion/spend với δ, c giả định
-- Lựa chọn cặp chính dựa trên ATE toàn bộ dữ liệu, chưa chạy mô hình uplift nào. Để tránh chọn cặp theo kết quả tốt, cặp phụ (email nữ) vẫn được chạy đầy đủ và báo cáo
-- Tập test sẽ cố định trong `docs/analysis_plan.md` trước khi huấn luyện
-- Xem lại nếu mô hình trên visit không cho tín hiệu uplift
+- Cặp chính `men vs control` được kiểm tra chéo bằng phương pháp Cross-fitting (5 folds, 5 seeds) theo `docs/analysis_plan.md`.
+- Chính sách dùng proxy `visit` được gọi đúng tên là "Proxy-based uplift policy" trong phần thảo luận của Chương 5 và 6.
 
 ## Tham chiếu
-G-24.11.26 (Mục 3.3, 6.3); Hevner et al. (2004) về thiết kế như quá trình tìm kiếm
+G-24.11.26 (Mục 2, Mục 3); Hevner et al. (2004); Chernozhukov et al. (2018).

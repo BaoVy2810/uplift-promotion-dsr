@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uplift-lab"
+version = "0.1.0"
+description = "Phòng thí nghiệm suy luận nhân quả và mô hình hóa uplift cho cá nhân hóa khuyến mãi (DSR)"
+authors = [
+    { name = "Trần Ngọc Bảo Vy", email = "vytnb234112e@st.uel.edu.vn" }
+]
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26.0",
+    "pandas>=2.2.0",
+    "scipy>=1.13.0",
+    "scikit-learn>=1.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["lab/src"]

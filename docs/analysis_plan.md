@@ -2,125 +2,128 @@
 
 **Dự án:** Cá nhân hóa khuyến mãi dựa trên mô hình Uplift trong Thương mại điện tử theo tiếp cận Khoa học thiết kế (DSR)  
 **Tài liệu:** `docs/analysis_plan.md`  
-**Ngày chốt:** 26/11/2026 | **Trạng thái:** Đã chốt trước khi huấn luyện mô hình  
-**Căn cứ:** Ý kiến hướng dẫn của Thầy G-24.11.26 (Mục 3.2, 3.3, 6.3); Decision Log D-001; Notebook `01_hillstrom_eda.ipynb`
+**Phiên bản:** v2.0 | **Ngày cập nhật:** 29/11/2026  
+**Trạng thái:** Đã chốt và khóa trước khi huấn luyện mô hình (Chưa huấn luyện bất kỳ mô hình uplift nào)  
+**Căn cứ:** Ý kiến hướng dẫn của Thầy G-24.11.26 (Mục 3, Mục 4, Mục 6.3); Decision Log D-001; Notebook `01_hillstrom_eda.ipynb`
 
 ---
 
 ## 1. Mục tiêu và Nguyên tắc nghiêm ngặt (Preregistration Principle)
 
-Theo chuẩn mực nghiên cứu thực nghiệm và suy luận nhân quả (Kohavi et al., 2020), kế hoạch phân tích này được xây dựng và **commit có dấu thời gian** lên Git repository trước khi tiến hành huấn luyện bất kỳ mô hình uplift nào.
+Theo chuẩn mực nghiên cứu thực nghiệm và suy luận nhân quả (Kohavi et al., 2020), kế hoạch phân tích này được thiết lập và **commit có dấu thời gian** lên Git repository trước khi huấn luyện bất kỳ mô hình uplift nào.
 
-Mục tiêu là:
-1. Cố định các quyết định phân tích (cách chia dữ liệu, tham số chi phí, chỉ số đánh giá, mức ngân sách, chính sách so sánh) để loại bỏ thiên lệch chọn lọc sau thực nghiệm (post-hoc selection bias, p-hacking).
-2. Trả lời trực tiếp **RQ1** và **RQ2** của khóa luận:
-   - **RQ1:** Trong cùng ràng buộc ngân sách và ở các cấu trúc chi phí khác nhau, chính sách nhắm mục tiêu nào (ngẫu nhiên, propensity, uplift, uplift có tính lợi nhuận) tạo ra chuyển đổi và lợi nhuận gia tăng cao nhất?
+Mục tiêu cốt lõi:
+1. Cố định toàn bộ các quyết định phân tích (chiến lược chia dữ liệu, tham số chi phí, công thức đo lường lợi nhuận quan sát, các mức ngân sách, chính sách so sánh) nhằm loại bỏ hoàn toàn thiên lệch chọn lọc sau thực nghiệm (post-hoc selection bias, p-hacking).
+2. Trả lời trực tiếp các câu hỏi nghiên cứu của khóa luận:
+   - **RQ1:** Trong cùng ràng buộc ngân sách và ở các cấu trúc chi phí khác nhau, chính sách nhắm mục tiêu nào (ngẫu nhiên, propensity, uplift, uplift có tính lợi nhuận) tạo ra chuyển đổi và lợi nhuận gia tăng quan sát được cao nhất?
+   - **RQ1 bổ sung:** Chính sách xếp hạng theo uplift của biến đại diện (proxy) `visit` có mang lại lợi nhuận gia tăng thực tế trên `conversion` và `spend` hay không?
    - **RQ2:** Các phương pháp ước lượng uplift khác nhau thế nào về hiệu quả và độ ổn định trên các bộ dữ liệu có cấu trúc khác nhau? Đặc trưng hành vi nào giải thích mức độ đáp ứng với khuyến mãi?
 
 ---
 
-## 2. Thiết kế dữ liệu và Phân chia tập mẫu (Data Splitting Protocol)
+## 2. Thiết kế dữ liệu và Chiến lược Phân chia tập mẫu (Data Protocol)
 
-### 2.1. Bộ dữ liệu áp dụng đầu tiên: Hillstrom (MineThatData Challenge)
-- **Tổng quy mô:** 64.000 khách hàng.
-- **Cặp so sánh nhị phân (theo D-001):**
-  - **Cặp chính (Primary):** Nhóm nhận email hàng nam (`men`, $n = 21.307$) so với nhóm đối chứng không gửi email (`control`, $n = 21.306$). Tổng mẫu phân tích chính: $N = 42.613$.
-  - **Cặp phụ kiểm tra độ khái quát (Robustness check):** Nhóm nhận email hàng nữ (`women`, $n = 21.387$) so với nhóm đối chứng (`control`, $n = 21.306$).
-- **Biến kết quả:**
-  - *Biến kết quả huấn luyện (Training Target):* `visit` (tín hiệu mạnh, tỷ lệ 14,7%, ATE = +7,66 điểm %).
-  - *Biến kết quả đánh giá lợi nhuận (Economic Outcomes):* `conversion` (tỷ lệ 0,90%) và `spend` (doanh số thực tế trong 2 tuần).
+### 2.1. Cặp so sánh và Biến mục tiêu cho bộ dữ liệu Hillstrom (theo D-001)
+- **Tổng quy mô mẫu:** 64.000 khách hàng.
+- **Cặp so sánh chính (Primary Pair):** Email hàng nam so với đối chứng (`men vs control`, tổng $N = 42.613$).  
+  *Lý do học thuật:* Nhóm email nam ghi nhận nhiều sự kiện chuyển đổi hơn (267 đơn mua so với 189 đơn ở email nữ), giúp các ước lượng thống kê ổn định hơn với cùng quy mô mẫu.
+- **Cặp so sánh phụ (Robustness Check):** Email hàng nữ so với đối chứng (`women vs control`, $N = 42.693$) được chạy và báo cáo đầy đủ để kiểm tra tính khái quát, tránh thiên lệch chọn kết quả tốt.
+- **Phân định vai trò biến kết quả:**
+  - *Biến mục tiêu cho RQ2 (Phương pháp & độ ổn định):* `visit` (tỷ lệ 14,7%, hơn 3.100 sự kiện ở đối chứng), cung cấp đủ tín hiệu để so sánh khách quan năng lực phân tách của các thuật toán uplift.
+  - *Biến mục tiêu cho RQ1 (Hiệu quả kinh tế & lợi nhuận):* `conversion` (tỷ lệ 0,90%) và `spend` (doanh số thực tế).
 
-### 2.2. Chiến lược chia dữ liệu (Data Partitioning)
-- **Cố định hạt giống ngẫu nhiên:** `SEED = 42`.
-- **Tỷ lệ phân chia:**
-  - **Tập Huấn luyện (Train):** 60% (~25.568 mẫu).
-  - **Tập Thẩm định (Validation):** 20% (~8.522 mẫu) - chỉ dùng để tinh chỉnh siêu tham số (hyperparameter tuning) và chọn mô hình.
-  - **Tập Kiểm định (Test):** 20% (~8.523 mẫu) - **bị khóa hoàn toàn**, chỉ mở ra đánh giá một lần duy nhất khi đã chốt mô hình cuối cùng.
-- **Phương pháp phân tầng (Stratification):** Phân tầng 2 chiều kết hợp theo `group` ($T \in \{0, 1\}$) và biến kết quả `visit` ($Y \in \{0, 1\}$) để bảo đảm tỷ lệ can thiệp và tỷ lệ chuyển đổi đồng nhất trên cả 3 tập.
+### 2.2. Chiến lược chia dữ liệu: Cross-Fitting cho Hillstrom (Chernozhukov et al., 2018)
+Do tỷ lệ mua hàng trên Hillstrom chỉ đạt 0,57% ở nhóm đối chứng, nếu chia tập test cố định 20% thì nhóm đối chứng trong test chỉ có khoảng 24 đơn mua. Điều này khiến khoảng tin cậy của Qini và lợi nhuận trên conversion quá rộng, làm giảm lực thống kê của RQ1.
+
+Do đó, nghiên cứu áp dụng chiến lược phân chia phân định theo từng bộ dữ liệu:
+1. **Đối với bộ dữ liệu Hillstrom:**
+   - Sử dụng phương pháp **$K$-Fold Cross-Fitting** (Chernozhukov et al., 2018) với $K = 5$ phần.
+   - Dữ liệu được chia thành 5 folds phân tầng 2 chiều theo `treatment` và `visit`. Mỗi lần lặp, mô hình được huấn luyện trên 4 folds và dự đoán điểm ngoài mẫu (out-of-fold scoring) trên fold còn lại.
+   - Nhờ đó, toàn bộ 42.613 khách hàng đều có điểm dự đoán ngoài mẫu (out-of-sample) hợp lệ để đánh giá trên cỡ mẫu tối đa.
+   - Quy trình cross-fitting được **lặp lại trên 5 random seeds** (`SEED` $\in \{42, 101, 202, 303, 404\}$). Độ dao động giữa các lần lặp cung cấp bằng chứng định lượng về độ ổn định cho RQ2.
+   - Siêu tham số của mô hình được cố định trước hoặc tinh chỉnh bằng cross-validation lồng bên trong (nested CV trên tập huấn luyện của từng fold).
+2. **Đối với bộ dữ liệu X5 RetailHero (bộ dữ liệu chính):**
+   - Do có quy mô lớn (200.039 khách hàng có nhãn và 45,8 triệu dòng lịch sử), áp dụng quy trình chia cố định: 60% Train, 20% Validation (tinh chỉnh siêu tham số), 20% Test (khóa kín, chỉ mở 1 lần duy nhất khi đánh giá).
 
 ---
 
 ## 3. Các mô hình và Phương pháp ước lượng
 
-Nghiên cứu sẽ triển khai và so sánh các họ thuật toán sau:
-
 ### 3.1. Nhóm Baselines
-1. **Random Targeting (Chính sách ngẫu nhiên):** Chọn khách hàng ngẫu nhiên theo tỷ lệ ngân sách. Đường kỳ vọng tuyến tính từ (0, 0) đến tổng hiệu ứng toàn quần thể.
-2. **Propensity Targeting (Chính sách xác suất mua thông thường):** Huấn luyện mô hình phân loại dự đoán xác suất $P(Y=1 | X)$ chỉ trên dữ liệu quan sát (sử dụng LightGBM và Logistic Regression). Xếp hạng khách hàng theo điểm xác suất giảm dần.
+1. **Random Targeting (Chính sách ngẫu nhiên):** Chọn ngẫu nhiên khách hàng theo tỷ lệ ngân sách.
+2. **Propensity Targeting (Chính sách phản hồi mua hàng):** Huấn luyện mô hình phân loại dự đoán xác suất $P(Y=1 | X, T=1)$ **trên nhóm nhận email ($T=1$)** bằng LightGBM. Xếp hạng khách hàng theo điểm xác suất giảm dần (mô phỏng cách làm truyền thống của doanh nghiệp).
 
 ### 3.2. Nhóm Uplift Modeling (Ước lượng CATE: $\tau(X) = E[Y|X, T=1] - E[Y|X, T=0]$)
-1. **S-Learner (Single Model):** Huấn luyện 1 mô hình LightGBM duy nhất trên toàn bộ tập dữ liệu với đặc trưng $X$ và biến can thiệp $T$. Điểm uplift: $\hat{\tau}(X) = \hat{\mu}(X, 1) - \hat{\mu}(X, 0)$.
-2. **T-Learner (Two Models):** Huấn luyện 2 mô hình độc lập: $\hat{\mu}_1(X)$ trên nhóm $T=1$ và $\hat{\mu}_0(X)$ trên nhóm $T=0$. Điểm uplift: $\hat{\tau}(X) = \hat{\mu}_1(X) - \hat{\mu}_0(X)$.
-3. **X-Learner (Künzel et al., 2019):** Mô hình hai bước với hàm trọng số xu hướng (propensity score weighting), đặc biệt hiệu quả khi có sự chênh lệch quy mô nhóm hoặc tín hiệu phân tán.
-4. **Class Transformation (Lai's Generalized Method / Jaskowski & Jaroszewicz):** Biến đổi biến kết quả nhị phân $Z_i = Y_i T_i + (1 - Y_i)(1 - T_i)$. Khi $P(T=1) = 0.5$, $E[2Z_i - 1 | X_i] = \tau(X_i)$. Huấn luyện mô hình phân loại dự đoán $Z$.
-5. **Causal Forest (Wager & Athey, 2018):** Sử dụng rừng ngẫu nhiên nhân quả (thông qua thư viện EconML / CausalML) để ước lượng phi tham số CATE kèm khoảng tin cậy tiệm cận.
+1. **S-Learner (Single Model):** Huấn luyện 1 mô hình LightGBM trên toàn bộ tập dữ liệu với đặc trưng $X$ và biến can thiệp $T$. Điểm uplift: $\hat{\tau}(X) = \hat{\mu}(X, 1) - \hat{\mu}(X, 0)$.
+2. **T-Learner (Two Models):** Huấn luyện 2 mô hình độc lập $\hat{\mu}_1(X)$ trên $T=1$ và $\hat{\mu}_0(X)$ trên $T=0$. Điểm uplift: $\hat{\tau}(X) = \hat{\mu}_1(X) - \hat{\mu}_0(X)$.
+3. **X-Learner (Künzel et al., 2019):** Mô hình hai giai đoạn với hàm trọng số propensity score weighting, thích hợp khi có sự chênh lệch phân tán tín hiệu.
+4. **Class Transformation (Lai's Generalized Method):**
+   - Với cặp chính Hillstrom ($P(T=1) \approx 0,5$), sử dụng biến đổi nhị phân $Z_i = Y_i T_i + (1 - Y_i)(1 - T_i)$ và $\hat{\tau}(X_i) = 2 P(Z_i=1|X_i) - 1$.
+   - Với bộ dữ liệu có tỷ lệ can thiệp lệch (như Criteo với $P(T=1) \approx 0,85$), bắt buộc sử dụng dạng tổng quát có trọng số theo propensity score $e(X)$:
+     $$Z_i = Y_i \frac{T_i - e(X_i)}{e(X_i)(1 - e(X_i))}$$
+5. **Causal Forest (Wager & Athey, 2018):** Rừng ngẫu nhiên nhân quả (qua EconML / CausalML) ước lượng phi tham số CATE.
+
+### 3.3. Hiệu chỉnh Xác suất (Probability Calibration)
+- Đối với các mô hình dự đoán xác suất $p_T(X)$ và uplift $\tau(X)$, kiểm tra biểu đồ độ tin cậy (reliability diagram / calibration curve theo Niculescu-Mizil & Caruana, 2005).
+- Nếu phát hiện xác suất bị lệch (thường gặp ở cây quyết định), áp dụng phương pháp hiệu chỉnh Isotonic Regression hoặc Platt Scaling trên tập out-of-fold validation trước khi đưa vào công thức xếp hạng lợi nhuận.
 
 ---
 
 ## 4. Mô hình Kinh tế và Bốn Chính sách Nhắm mục tiêu (Targeting Policies)
 
-### 4.1. Cấu trúc Mô hình Lợi nhuận (Profit Model)
-Kế thừa khung lý thuyết của Haupt & Lessmann (2022) và Verbeke et al. (2023), phân định rõ hai loại chi phí:
-- $c$: Chi phí tiếp cận trên mỗi khách hàng được nhắm tới (chi phí gửi email, SMS, hiển thị quảng cáo). Phát sinh cho mọi khách được chọn, bất kể họ có mua hay không.
-- $\delta$: Chi phí ưu đãi trên mỗi đơn hàng thành công có áp dụng khuyến mãi (tiền giảm giá, chiết khấu, miễn phí vận chuyển). Phát sinh khi và chỉ khi khách mua hàng dưới điều kiện can thiệp.
-- $m$: Biên lợi nhuận gộp trung bình của một đơn hàng (trước khi trừ ưu đãi $\delta$).
+### 4.1. Công thức Lợi nhuận Kỳ vọng (Dùng để Xếp hạng ở Policy 4)
+Theo khung lý thuyết của Haupt & Lessmann (2022) và Verbeke et al. (2023):
+- $c$: Chi phí tiếp cận mỗi khách được chọn (gửi email, SMS, quảng cáo). Phát sinh cho mọi khách được chọn.
+- $\delta$: Chi phí ưu đãi thực tế trên mỗi đơn hàng thành công có áp dụng khuyến mãi (tiền giảm giá, freeship). Chỉ phát sinh khi khách mua hàng dưới điều kiện can thiệp.
+- $m$: Biên lợi nhuận gộp mỗi đơn hàng (trước khi trừ ưu đãi $\delta$).
 
-Lợi nhuận kỳ vọng khi gửi khuyến mãi cho khách hàng $i$:
-$$E[\Pi | T=1, X_i] = p_T(X_i) \cdot (m - \delta) - c$$
+Lợi nhuận gia tăng kỳ vọng của khách hàng $i$:
+$$\Delta \hat{\Pi}(i) = \hat{\tau}(i) \cdot m - \delta \cdot \hat{p}_T(i) - c$$
 
-Lợi nhuận kỳ vọng khi không gửi khuyến mãi (đối chứng):
-$$E[\Pi | T=0, X_i] = p_C(X_i) \cdot m$$
-
-**Lợi nhuận gia tăng kỳ vọng khi nhắm mục tiêu khách hàng $i$ ($\Delta \Pi(i)$):**
-$$\Delta \Pi(i) = E[\Pi | T=1, X_i] - E[\Pi | T=0, X_i] = \left[p_T(X_i) - p_C(X_i)\right] \cdot m - \delta \cdot p_T(X_i) - c$$
-$$\Delta \Pi(i) = \tau(i) \cdot m - \delta \cdot p_T(X_i) - c$$
-
-Trong đó:
-- $\tau(i) = p_T(X_i) - p_C(X_i)$ là điểm uplift của khách hàng $i$.
-- $p_T(X_i)$ là xác suất mua hàng ước lượng khi nhận can thiệp.
-
-> **Ý nghĩa khoa học cốt lõi:**
-> Công thức này giải thích toán học vì sao mô hình Propensity thất bại và gây lỗ: Nhóm khách hàng *Sure Things* có $p_T(i)$ rất cao nhưng $\tau(i) \approx 0$, dẫn đến phần chi phí $-\delta \cdot p_T(i)$ triệt tiêu toàn bộ lợi nhuận. Chỉ có khách hàng có uplift $\tau(i)$ đủ lớn để bù đắp chi phí ưu đãi $\delta \cdot p_T(i)$ và chi phí tiếp cận $c$ mới đem lại giá trị thặng dư $(\Delta \Pi(i) > 0)$.
+*Lưu ý phương pháp luận:* $\Delta \hat{\Pi}(i)$ **CHỈ dùng để xếp hạng ưu tiên** khách hàng trong Policy 4. Tuyệt đối không dùng tổng các giá trị dự đoán này để đánh giá hiệu quả của chính sách (tránh sai lầm tự đánh giá chính mình).
 
 ### 4.2. Bốn Chính sách Nhắm mục tiêu So sánh
 1. **Policy 1 - Ngẫu nhiên (Random):** Xếp ngẫu nhiên danh sách khách hàng.
-2. **Policy 2 - Thiên hướng mua (Propensity-based):** Xếp hạng khách hàng giảm dần theo xác suất mua $p_T(X_i)$.
-3. **Policy 3 - Hiệu ứng gia tăng (Conventional Uplift-based):** Xếp hạng khách hàng giảm dần theo điểm uplift $\hat{\tau}(X_i)$.
-4. **Policy 4 - Uplift tối ưu lợi nhuận (Profit-driven Uplift):** Xếp hạng khách hàng giảm dần theo lợi nhuận gia tăng kỳ vọng $\Delta \hat{\Pi}(i)$. Chỉ kích hoạt can thiệp cho khách hàng có $\Delta \hat{\Pi}(i) > 0$.
-
-### 4.3. Cấu hình Tham số và Phân tích Độ nhạy (Sensitivity Analysis)
-Với bộ dữ liệu Hillstrom, vì can thiệp thực tế là email (chi phí $\delta$ là giả định), nghiên cứu thiết lập ma trận phân tích độ nhạy với các tham số:
-- Biên lợi nhuận chuẩn hóa: $m = 10.0$ (hoặc giá trị đơn hàng trung bình từ biến `spend`).
-- Chi phí tiếp cận $c \in \{0.01, 0.05, 0.1, 0.5\}$ (từ chi phí email cực thấp đến SMS/quảng cáo).
-- Chi phí ưu đãi $\delta \in \{0.0, 1.0, 2.0, 3.0, 5.0\}$ (tương ứng từ 0% đến 50% biên lợi nhuận $m$).
-- Các mức ngân sách / tỷ lệ tiếp cận (Cutoff $k$): 5%, 10%, 20%, 30%, 40%, 50%, 100%.
+2. **Policy 2 - Thiên hướng mua (Propensity-based):** Xếp hạng giảm dần theo $\hat{p}_T(i)$.
+3. **Policy 3 - Hiệu ứng gia tăng (Conventional Uplift):** Xếp hạng giảm dần theo $\hat{\tau}(i)$.
+4. **Policy 4 - Uplift tối ưu lợi nhuận (Profit-driven Uplift):** Xếp hạng giảm dần theo $\Delta \hat{\Pi}(i)$.  
+   *Cơ chế dừng ở ngưỡng (Threshold cutoff):* Nếu ngân sách cho phép chọn tỷ lệ $k$, nhưng số khách hàng có $\Delta \hat{\Pi}(i) > 0$ ít hơn chỉ tiêu ngân sách, chính sách 4 **phải dừng lại ở ngưỡng $\Delta \hat{\Pi}(i) = 0$**, không tiếp tục chọn các khách hàng gây lỗ kỳ vọng.
 
 ---
 
-## 5. Chỉ số Đánh giá Thực nghiệm (Evaluation Metrics)
+## 5. Đánh giá Khách quan bằng Kết quả Quan sát Thực tế (Observed Profit Evaluation)
 
-1. **Đường cong Qini và Hệ số Qini (Qini curve & normalized Qini score $Q$):**
-   $$Qini(k) = Y_{T=1}(k) - Y_{T=0}(k) \cdot \frac{N_{T=1}(k)}{N_{T=0}(k)}$$
-   Đo lường số lượng chuyển đổi gia tăng tích lũy theo từng phân vị khách hàng $k$.
-2. **Diện tích dưới đường cong Uplift (AUUC - Area Under the Uplift Curve):** Đo lường năng lực phân tách tổng thể của mô hình uplift so với đường ngẫu nhiên.
-3. **Uplift tại phân vị cố định (Uplift@k%):** Hiệu ứng gia tăng tuyệt đối khi chọn top $k\%$ ($k \in \{10\%, 20\%, 30\%\}$).
-4. **Lợi nhuận gia tăng thực tế tích lũy (Cumulative Incremental Profit):**
-   $$\Pi_{cum}(k) = \sum_{i \in \text{Top } k} \left[ \tau(i) \cdot m - \delta \cdot p_T(i) - c \right]$$
-5. **Độ ổn định và Khoảng tin cậy:** Tính toán khoảng tin cậy 95% qua phương pháp Bootstrap (1.000 lần lặp) trên tập test độc lập để kiểm định ý nghĩa thống kê giữa các chính sách.
+Theo chỉ dẫn của Thầy (G-24.11.26 Mục 4.1), mọi chính sách đều phải được đánh giá dựa trên **kết quả quan sát thực nghiệm** trên tập mẫu kiểm tra.
+
+### 5.1. Công thức Lợi nhuận Gia tăng Quan sát được ($\Pi(S)$)
+Với tập $S$ gồm top $k$ khách hàng được lựa chọn bởi một chính sách bất kỳ:
+Trong $S$, nhờ thử nghiệm ngẫu nhiên, ta có cả khách hàng thuộc nhóm nhận can thiệp ($T=1$) và nhóm đối chứng ($T=0$). Gọi $r_T(S)$ và $r_C(S)$ là tỷ lệ mua hàng quan sát được của hai nhóm trong $S$:
+
+$$\Pi(S) = |S| \times \left[ \left( r_T(S) - r_C(S) \right) \cdot m - \delta \cdot r_T(S) - c \right]$$
+
+Với biến chi tiêu liên tục (`spend`), thay tỷ lệ mua bằng chi tiêu trung bình quan sát được $\bar{s}_T(S), \bar{s}_C(S)$, thay $m$ bằng tỷ suất lợi nhuận biên $g$ và $\delta$ bằng tỷ lệ chiết khấu $d$:
+
+$$\Pi_{spend}(S) = |S| \times \left[ g \cdot \left( \bar{s}_T(S) - \bar{s}_C(S) \right) - d \cdot \bar{s}_T(S) - c \right]$$
+
+Đây là ước lượng không chệch (unbiased estimator) của lợi nhuận gia tăng thực tế nếu doanh nghiệp triển khai chính sách cho toàn bộ tệp $S$.
+
+### 5.2. Các chỉ số đánh giá khác
+1. **Đường cong Qini và Hệ số Qini chuẩn hóa:** Đo lường chuyển đổi gia tăng tích lũy.
+2. **Diện tích dưới đường cong Uplift (AUUC):** Năng lực phân tách tổng thể.
+3. **Uplift tại phân vị cố định (Uplift@k%):** $k \in \{5\%, 10\%, 20\%, 30\%, 50\%\}$.
+4. **Bootstrap ghép cặp (Paired Bootstrap):** Thực hiện 1.000 lần lấy mẫu lại có lặp lại trên cùng tập khách hàng để tính khoảng tin cậy 95% và kiểm định chênh lệch lợi nhuận giữa các chính sách.
+
+### 5.3. Ma trận Phân tích Độ nhạy (Sensitivity Analysis Grid)
+- $m = 10.0$ (hoặc giá trị đơn hàng trung bình từ `spend`).
+- Chi phí tiếp cận: $c \in \{0.01, 0.05, 0.1, 0.5\}$.
+- Chi phí ưu đãi: $\delta \in \{0.0, 1.0, 2.0, 3.0, 5.0\}$.
+- Các mức ngân sách: Cutoff $k \in \{5\%, 10\%, 20\%, 30\%, 40\%, 50\%, 100\%\}$.
 
 ---
 
-## 6. Giải thích Mô hình và Suy luận Đặc trưng (RQ2 - Explainability)
+## 6. Lịch sử Sửa đổi (Revision History)
 
-- Sử dụng phương pháp **SHAP (SHapley Additive exPlanations)** trên mô hình uplift tốt nhất (S-Learner / T-Learner / Causal Forest).
-- Phân tích đóng góp của các đặc trưng lịch sử mua sắm (`recency`, `history`, `channel`, `mens`, `womens`, `newbie`, `zip_code`) đối với mức độ nhạy cảm của khách hàng với khuyến mãi.
-- Vẽ biểu đồ SHAP summary plot và partial dependence plot để rút ra phát hiện quản trị cho nhà bán lẻ.
-
----
-
-## 7. Quy trình Tái lập (Reproducibility Protocol)
-
-1. Mọi tham số siêu cấp, hạt giống ngẫu nhiên, cấu hình chi phí được lưu trữ tại `lab/configs/`.
-2. Mã nguồn tái sử dụng được đặt tại `lab/src/uplift_lab/` và có unit test tại `lab/tests/`.
-3. Nhật ký thử nghiệm tự động ghi lại phiên bản qua MLflow (hoặc log CSV có timestamp).
-4. Toàn bộ notebook phân tích phải thực hiện thành công quy trình **Restart & Run All** mà không phát sinh lỗi trước khi commit.
+| Ngày | Phiên bản | Nội dung sửa đổi chính | Lý do sửa đổi | Trạng thái huấn luyện |
+|---|:---:|---|---|:---:|
+| 26/11/2026 | v1.0 | Khởi tạo Kế hoạch phân tích thực nghiệm ban đầu. | Thiết lập khung nghiên cứu DSR và preregistration. | **Chưa huấn luyện mô hình nào** |
+| 29/11/2026 | v2.0 | 1. Sửa công thức đánh giá lợi nhuận sang **kết quả quan sát thực tế $\Pi(S)$** thay vì dùng dự đoán mô hình.<br>2. Chuyển thiết kế phân chia Hillstrom sang **5-Fold Cross-Fitting (5 seeds)** (Chernozhukov et al., 2018) do số đơn mua ở test quá ít.<br>3. Làm rõ mô hình Propensity huấn luyện trên nhóm nhận email ($T=1$).<br>4. Bổ sung kiểm tra hiệu chỉnh xác suất (calibration) và cơ chế dừng ở ngưỡng $\Delta \Pi = 0$ cho Policy 4.<br>5. Bổ sung công thức Class Transformation có trọng số khi $P(T=1) \ne 0.5$. | Tiếp thu đầy đủ ý kiến hướng dẫn của Thầy (G-24.11.26 Mục 4). Đảm bảo tính khách quan và nghiêm ngặt học thuật. | **Xác nhận: Vẫn chưa huấn luyện bất kỳ mô hình uplift nào. Bản sửa đổi này được khóa trước khi chạy mô hình.** |

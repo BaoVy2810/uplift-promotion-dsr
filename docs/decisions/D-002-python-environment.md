@@ -1,32 +1,37 @@
 # D-002: Lựa chọn và quản lý môi trường phân tích dữ liệu Python
 
-Ngày: 26/11/2026 | Trạng thái: Đã chốt  
-Liên quan: G-24.11.26 (Mục 6.2); Issue #2
+Ngày: 26/11/2026 (Cập nhật: 29/11/2026) | Trạng thái: Đã cập nhật  
+Liên quan: G-24.11.26 (Mục 5, 6.2); Issue #2
 
 ## Bối cảnh
-Nghiên cứu đòi hỏi sử dụng nhiều thư viện chuyên sâu về suy luận nhân quả và học máy (scikit-learn, LightGBM, scikit-uplift, CausalML, EconML, SHAP) cùng các công cụ xử lý dữ liệu lớn ở local (DuckDB, Polars, PyArrow). Các thư viện causal machine learning thường có phụ thuộc biên dịch C/C++ phức tạp (Cython, OpenMP) và có thể gây xung đột phiên bản nếu không quản lý chặt chẽ. Cần một môi trường chuẩn hóa, có thể tái lập hoàn toàn trên máy mới.
+Nghiên cứu đòi hỏi sử dụng nhiều thư viện về suy luận nhân quả và học máy (scikit-learn, LightGBM, scikit-uplift, CausalML, EconML, SHAP) cùng các công cụ xử lý dữ liệu (DuckDB, Polars, PyArrow). Các thư viện causal machine learning có các phụ thuộc nhị phân C/C++ và OpenMP, dễ phát sinh xung đột phiên bản nếu không được quản lý chặt chẽ. Cần thiết lập môi trường chuẩn hóa, giảm thiểu rủi ro xung đột và có khả năng tái lập trên máy mới.
 
 ## Các phương án
 1. **Python 3.11 qua Conda/Mamba kèm lock file:**
-   - *Ưu điểm:* Quản lý tốt các thư viện phụ thuộc C/Fortran qua `conda-forge`; hỗ trợ xuất chính xác danh mục gói; tương thích cao với CausalML và EconML.
+   - *Ưu điểm:* Quản lý tốt các thư viện phụ thuộc C/Fortran qua `conda-forge`; hỗ trợ xuất chính xác danh mục gói; phù hợp cho các gói Causal ML.
    - *Nhược điểm:* Dung lượng cài đặt môi trường ban đầu tương đối lớn.
 2. **Python Virtualenv (venv/pip) đơn thuần:**
    - *Ưu điểm:* Nhẹ, tích hợp sẵn trong Python standard library.
-   - *Nhược điểm:* Dễ gặp lỗi build C++ trên một số hệ điều hành khi cài đặt CausalML / EconML; khó quản lý xung đột binary.
+   - *Nhược điểm:* Dễ gặp lỗi biên dịch C++ trên một số hệ điều hành khi cài đặt CausalML / EconML; khó quản lý xung đột binary.
 3. **Docker Container toàn diện cho Data Science:**
-   - *Ưu điểm:* Cô lập tuyệt đối môi trường hệ điều hành.
-   - *Nhược điểm:* Phức tạp khi tương tác trực tiếp với GPU/IDE và tiêu tốn tài nguyên máy tính cá nhân khi chạy EDA tương tác.
+   - *Ưu điểm:* Cô lập môi trường hệ điều hành.
+   - *Nhược điểm:* Phức tạp hơn khi tương tác trực tiếp qua JupyterLab/IDE trên máy cá nhân trong giai đoạn EDA ban đầu.
 
 ## Quyết định
-- Chọn **Python 3.11** quản lý qua Conda (`environment.yml`), kết hợp `pip` cho các thư viện uplift chuyên biệt (`scikit-uplift`, `causalml`, `econml`, `shap`).
-- Khóa toàn bộ phiên bản phụ thuộc trong tệp `environment-lock.yml`.
-- Cố định `SEED = 42` trên toàn bộ pipeline (numpy, random, lightgbm, sklearn) để đảm bảo mọi kết quả tái lập tuyệt đối.
-- Tách biệt rõ ràng: code thí nghiệm trong `lab/notebooks/`, code dùng chung đóng gói vào `lab/src/uplift_lab/`.
+- Chọn **Python 3.11** quản lý qua Conda (`environment.yml`), ghim phiên bản cụ thể cho các gói cốt lõi và kết hợp `pip` cho các thư viện uplift (`scikit-uplift`, `lightgbm`, `shap`, `econml`, `causalml`).
+- Khóa toàn bộ phiên bản phụ thuộc trong tệp lock phân định theo kiến trúc hệ điều hành: `environment-lock-osx-arm64.yml` (đã loại bỏ dòng prefix cục bộ).
+- Cố định `SEED = 42` trên toàn bộ pipeline (NumPy, Scikit-learn, LightGBM).
+- Tách biệt rõ ràng: code thí nghiệm trong `lab/notebooks/`, code dùng chung đóng gói vào thư viện `lab/src/uplift_lab/` với cấu hình `pyproject.toml` và `pytest.ini`.
 
 ## Lý do và bằng chứng
-- Thử nghiệm thực tế cho thấy Python 3.11 là phiên bản cân bằng nhất: tương thích hoàn toàn với scikit-uplift 0.5.1, LightGBM, SHAP, DuckDB và Polars.
-- Tệp `environment-lock.yml` ghi lại chính xác từng commit/build hash của các thư viện, cho phép tái lập từ máy trống theo đúng yêu cầu Mục 6.1 và 6.2.
+- **Bằng chứng kiểm tra thực nghiệm (Smoke test):** File kiểm tra [`lab/tests/test_smoke_uplift.py`](../lab/tests/test_smoke_uplift.py) đã thực hiện huấn luyện thành công các mô hình SoloModel (S-Learner) và ClassTransformation từ `scikit-uplift` kết hợp `LightGBM` trên tập dữ liệu mẫu 1.000 dòng.
+- Các gói cốt lõi (scikit-uplift 0.5.1, LightGBM, SHAP, DuckDB, Polars) chạy ổn định trong quá trình thực hiện EDA Hillstrom (kết quả tính toán khớp hoàn toàn với kiểm tra độc lập của Thầy).
+- Việc ghim phiên bản cụ thể trong `environment.yml` giúp giảm thiểu rủi ro trôi dạt phiên bản (version drift) khi cài đặt trên môi trường mới.
 
 ## Hệ quả
-- Khi Thầy kiểm tra code, chỉ cần chạy `conda env create -f environment.yml` là có thể chạy ngay notebook mà không phát sinh lỗi phiên bản.
-- Nếu CausalML và EconML phát sinh xung đột trong các giai đoạn sau (Giai đoạn 2), sẵn sàng tách nhánh môi trường thử nghiệm riêng cho causal forest mà không ảnh hưởng pipeline chính.
+- Khi thiết lập trên máy mới cùng kiến trúc macOS arm64, môi trường có thể tái tạo bằng lệnh `conda env create -f environment-lock-osx-arm64.yml`.
+- Với các hệ điều hành khác (Linux/Windows), sử dụng `environment.yml` để tạo môi trường tương đương.
+- Nếu CausalML và EconML phát sinh xung đột ở các giai đoạn sau (Giai đoạn 2), sẽ tách nhánh môi trường thử nghiệm riêng cho Causal Forest mà không ảnh hưởng pipeline chính.
+
+## Tham chiếu
+G-24.11.26 (Mục 5); Issue #2.
