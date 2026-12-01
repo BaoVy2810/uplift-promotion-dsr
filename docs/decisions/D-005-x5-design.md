@@ -27,6 +27,8 @@ X5 là bộ dữ liệu chính vì có lịch sử giao dịch trước can thi�
 ## Rationale and Evidence
 G-24.11.26 Mục 3.3 yêu cầu đúng các điểm trên. G-26.11.26 Mục 2 giải thích Hillstrom có dị biệt vừa phải, nên X5 là nơi kiểm tra RQ2 về đặc trưng hành vi. Pipeline và bảng EDA nằm ở `lab/reports/tables/x5_eda/`.
 
+Lần chạy ngày 02/12/2026: endpoint `fetch_x5` của scikit-uplift trả HTTP 403. EDA đã hoàn tất trên ba CSV local cùng schema trong `data/raw/x5/`; URL provenance của bản local cần được xác nhận trước khi trích dẫn trong luận văn. ATE thô của `target` là +3,32 điểm phần trăm (KTC 95%: +2,90 đến +3,75); đây là EDA, chưa phải kết quả mô hình uplift.
+
 ## Consequences
 - Lợi ích: tái lập được trên máy cá nhân, tránh leakage thời gian, đúng vai trò bộ chính.
 - Hạn chế: `target` vừa là proxy kinh tế vừa là nhãn mô hình; biên lợi nhuận $m$ và $\delta$ vẫn giả định.

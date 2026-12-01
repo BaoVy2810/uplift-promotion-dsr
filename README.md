@@ -190,7 +190,7 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 | Notebook | Description | Status |
 |---|---|---|
 | `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed (EDA only) |
-| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Prepared; waiting for local data files |
+| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Completed (EDA only; no uplift training) |
 | `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | Prepared; waiting for local data file |
 | Future notebooks | Feature engineering, model training, and evaluation | Planned |
 
@@ -259,7 +259,7 @@ Key principles:
 | GitHub repository | Initial setup |
 | Python environment | Initial setup completed |
 | Hillstrom EDA | Completed (EDA only; no uplift training) |
-| X5 EDA | Pipeline/notebook prepared; awaiting local dataset files |
+| X5 EDA | Completed (EDA only; local RetailHero CSVs; no uplift training) |
 | Criteo EDA | Pipeline/notebook prepared; awaiting local dataset file |
 | Uplift model experiments | Not started |
 | RQ3 artefact build and expert evaluation | Not started; evaluation protocol to be finalized |

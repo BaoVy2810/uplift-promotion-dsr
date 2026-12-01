@@ -1,0 +1,9 @@
+metric,value
+n_labeled_customers,200039.0
+n_treatment,99981.0
+n_control,100058.0
+treatment_share,0.4998075375301816
+outcome_rate,0.6198891216212838
+n_missing_client_id,0.0
+n_no_pre_purchase,0.0
+age_invalid_share,0.004639095376401602
