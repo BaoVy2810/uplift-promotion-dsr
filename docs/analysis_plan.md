@@ -2,7 +2,7 @@
 
 **Dự án:** Cá nhân hóa khuyến mãi dựa trên mô hình Uplift trong Thương mại điện tử theo tiếp cận Khoa học thiết kế (DSR)  
 **Tài liệu:** `docs/analysis_plan.md`  
-**Phiên bản:** v2.3 | **Ngày cập nhật:** 01/12/2026
+**Phiên bản:** v2.5 | **Ngày cập nhật:** 02/12/2026
 **Trạng thái:** Đã chốt và khóa trước khi huấn luyện mô hình (Chưa huấn luyện bất kỳ mô hình uplift nào)  
 **Căn cứ:** Ý kiến hướng dẫn của Thầy G-24.11.26 (Mục 3, Mục 4) và G-26.11.26 (Mục 2-5); Decision Log D-001; Notebook `01_hillstrom_eda.ipynb`
 
@@ -18,6 +18,15 @@ Mục tiêu cốt lõi:
    - **RQ1:** Trong cùng ràng buộc ngân sách và ở các cấu trúc chi phí khác nhau, chính sách nhắm mục tiêu nào (ngẫu nhiên, propensity, uplift, uplift có tính lợi nhuận) tạo ra chuyển đổi và lợi nhuận gia tăng quan sát được cao nhất?
    - **RQ1 bổ sung:** Chính sách xếp hạng theo uplift của biến đại diện (proxy) `visit` có mang lại lợi nhuận gia tăng thực tế trên `conversion` và `spend` hay không?
    - **RQ2:** Các phương pháp ước lượng uplift khác nhau thế nào về hiệu quả và độ ổn định trên các bộ dữ liệu có cấu trúc khác nhau? Đặc trưng hành vi nào giải thích mức độ đáp ứng với khuyến mãi?
+   - **RQ3:** Artefact hỗ trợ ra quyết định khuyến mãi cá nhân hóa có hữu ích, dễ sử dụng và đáng tin cậy đối với chuyên gia marketing/thương mại điện tử không; những nguyên tắc thiết kế nào có thể rút ra từ đánh giá đó?
+
+### 1.1. Đánh giá artefact cho RQ3 (Giai đoạn triển khai, chưa thực hiện)
+- **Đối tượng/địa điểm đánh giá:** chuyên gia marketing và thương mại điện tử; tập trung vào khu vực quản trị `/admin` theo G-24.11.26 Mục 5.1. Cửa hàng `/store` chỉ cung cấp bối cảnh mô phỏng cần thiết.
+- **Nội dung đánh giá:** mức hữu ích cho quyết định chiến dịch, mức dễ hoàn thành tác vụ, độ tin cậy/khả năng hiểu các khuyến nghị và giới hạn của dashboard.
+- **Người tham gia/phương pháp:** dự kiến 8–15 chuyên gia marketing, vận hành thương mại điện tử hoặc phân tích dữ liệu; đánh giá qua kịch bản tác vụ.
+- **Bằng chứng cần thu:** hoàn thành các tác vụ mô phỏng (tạo chiến dịch, đặt ngân sách/chi phí, chọn chính sách, đọc kết quả), bảng hỏi System Usability Scale (SUS), thang đo tính hữu ích/tính dễ sử dụng theo TAM và phỏng vấn ngắn.
+- **Báo cáo:** tổng hợp kết quả định lượng và định tính để đánh giá tính hữu ích, dễ sử dụng, độ tin cậy và rút ra nguyên tắc thiết kế; nêu giới hạn mẫu nhỏ. Không suy rộng đánh giá chuyên gia thành hiệu quả nhân quả của chính sách.
+- **Trạng thái:** chưa xây dựng/đánh giá artefact trong giai đoạn EDA; hoàn thiện prototype, kịch bản và biểu mẫu trước khi tuyển người tham gia.
 
 ---
 
@@ -138,3 +147,5 @@ $$\Pi_{spend}(S) = |S| \times \left[ g \cdot \left( \bar{s}_T(S) - \bar{s}_C(S) 
 | 01/12/2026 | v2.1 | Bổ sung giao thức dữ liệu cho X5 (200.039 khách có nhãn, Parquet/DuckDB, RFM trước communication, 60/20/20) và Criteo (ITT `treatment`, EDA 10%/mẫu phân tầng, cấm SHAP hành vi, class transformation có trọng số). | G-24.11.26 Mục 3.3; triển khai EDA hai bộ còn lại trước khi mô hình hóa. | **Xác nhận: Vẫn chưa huấn luyện bất kỳ mô hình uplift nào.** |
 | 01/12/2026 | v2.2 | Ghi rõ thứ tự RQ2/RQ1; bổ sung RQ1 proxy `visit`; khóa Criteo class transformation có trọng số; gắn pipeline EDA Hillstrom/X5/Criteo và báo cáo dị biệt trước mô hình hóa. | G-26.11.26 Mục 2–5. Các thay đổi được ghi trước mọi huấn luyện mô hình. | **Chưa huấn luyện mô hình uplift nào; chờ giảng viên duyệt analysis plan.** |
 | 02/12/2026 | v2.3 | Cập nhật Criteo sang bản v2.1 chính thức; mẫu EDA 10% được rút phân tầng theo `treatment` × `visit`. X5 cho phép dùng CSV giải nén từ ODS khi mirror scikit-uplift trả lỗi. | Liên kết cũ của Criteo trả 404 và mirror X5 trả 403 trong lần chạy; cập nhật giao thức tải để tránh dùng nhầm nguồn lỗi. | **Chưa huấn luyện mô hình uplift nào; chờ giảng viên duyệt analysis plan.** |
+| 02/12/2026 | v2.4 | Đưa RQ3 thành câu hỏi rõ trong analysis plan; bổ sung phạm vi chuyên gia, tác vụ mô phỏng, bằng chứng cần thu và giới hạn suy luận cho giai đoạn đánh giá artefact. | G-12.11.26 yêu cầu đánh giá artefact bởi chuyên gia; G-24.11.26 Mục 5.1 xác định trọng tâm `/admin`. | **RQ3 chưa triển khai; chưa tuyển người tham gia hoặc đánh giá chuyên gia.** |
+| 02/12/2026 | v2.5 | Chốt nguồn nạp X5/Criteo qua API `fetch_x5`/`fetch_criteo` của scikit-uplift theo notebook thư viện; cập nhật giao thức RQ3 thành 8–15 chuyên gia, kịch bản tác vụ, SUS, TAM và phỏng vấn ngắn. | Làm theo notebook EDA scikit-uplift và chi tiết đánh giá chuyên gia trong Research Brief v2. | **Chưa có EDA X5/Criteo do mirror package không tải được; RQ3 chưa bắt đầu.** |

@@ -30,6 +30,8 @@ The proposed system aims to support marketing decisions under budget and cost co
 
 **RQ3:** Is the proposed artefact useful, easy to use, and trustworthy for marketing and e-commerce decision-making according to expert evaluations?
 
+RQ1 and RQ2 are answered through analysis of public randomized datasets. RQ3 is a separate Design Science evaluation of the artefact with 8–15 marketing, e-commerce operations, or analytics experts, focused on the `/admin` campaign workflow and dashboard. Planned evidence includes scenario tasks, System Usability Scale (SUS), usefulness/ease-of-use questions based on TAM, and short interviews. The evaluation has not started. See [`docs/analysis_plan.md`](docs/analysis_plan.md) and [`docs/decisions/D-004-angular-architecture.md`](docs/decisions/D-004-angular-architecture.md).
+
 ## 4. Research Methodology
 
 The research follows Design Science Research (DSR), using the Design Science Research Methodology (DSRM).
@@ -98,14 +100,15 @@ uplift-promotion-dsr/
 │
 ├── lab/                        # Offline research and experiments
 │   ├── notebooks/
-│   │   └── 01_hillstrom_eda.ipynb
-│   ├── src/
-│   │   └── uplift_lab/
+│   │   ├── 01_hillstrom_eda.ipynb
+│   │   ├── 02_x5_eda.ipynb
+│   │   └── 03_criteo_eda.ipynb
+│   ├── src/uplift_lab/         # Loaders, features, EDA, metrics, policies
 │   ├── configs/
 │   ├── tests/
 │   └── reports/
-│       ├── figures/
-│       └── tables/
+│       ├── figures/            # hillstrom_eda/, x5_eda/, criteo_eda/
+│       └── tables/             # hillstrom_eda/, x5_eda/, criteo_eda/
 │
 ├── app/                        # Application components (planned)
 │   ├── web/                    # Angular frontend
@@ -116,7 +119,7 @@ uplift-promotion-dsr/
 │   ├── research-log/           # Weekly research progress
 │   ├── decisions/              # Research and technical decisions
 │   ├── data-cards/             # Dataset documentation
-│   └── analysis_plan.md        # Experimental analysis plan
+│   └── analysis_plan.md        # Pre-analysis plan for RQ1/RQ2 and RQ3 evaluation
 │
 └── references/
     └── library.bib             # Bibliography exported from Zotero
@@ -187,18 +190,22 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 | Notebook | Description | Status |
 |---|---|---|
 | `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed (EDA only) |
-| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | In progress |
-| `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | In progress |
+| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Prepared; waiting for local data files |
+| `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | Prepared; waiting for local data file |
 | Future notebooks | Feature engineering, model training, and evaluation | Planned |
 
 Before running the notebooks:
 
 1. Set up the Python environment.
-2. Download the required dataset from its original source.
-3. Review the corresponding dataset documentation in `docs/data-cards/`.
-4. Place the dataset in the appropriate local directory under `data/raw/`.
+2. Review the corresponding dataset documentation in `docs/data-cards/`.
+3. Run the notebook; X5 and Criteo are loaded through `sklift.datasets.fetch_x5` and `fetch_criteo`, which cache source files under `data/raw/`.
+4. If the scikit-uplift mirror is unavailable, the notebook will stop with a download error; rerun after the package source is accessible.
 
 Raw datasets should not be modified directly.
+
+Each EDA notebook calls a reusable function from `lab/src/uplift_lab/pipelines.py` and writes CSV tables and PNG figures to matching dataset folders under `lab/reports/tables/` and `lab/reports/figures/`. X5/Criteo report folders are created by the pipeline but remain empty until their raw datasets are available locally. Hillstrom outputs are present because its dataset is available in this workspace. See the dataset-specific instructions in [`docs/data-cards/x5.md`](docs/data-cards/x5.md) and [`docs/data-cards/criteo.md`](docs/data-cards/criteo.md).
+
+Run the matching notebook in JupyterLab after placing its data under `data/raw/`. The equivalent Python entry points are `run_hillstrom_eda()`, `run_x5_eda()`, and `run_criteo_eda()` in `uplift_lab.pipelines`. These EDA entry points do not train uplift models.
 
 ## 10. Reproducibility
 
@@ -252,9 +259,10 @@ Key principles:
 | GitHub repository | Initial setup |
 | Python environment | Initial setup completed |
 | Hillstrom EDA | Completed (EDA only; no uplift training) |
-| X5 data exploration | In progress |
-| Criteo data exploration | In progress |
+| X5 EDA | Pipeline/notebook prepared; awaiting local dataset files |
+| Criteo EDA | Pipeline/notebook prepared; awaiting local dataset file |
 | Uplift model experiments | Not started |
+| RQ3 artefact build and expert evaluation | Not started; evaluation protocol to be finalized |
 | Web application | Not started |
 
 ## 14. Project Documentation
