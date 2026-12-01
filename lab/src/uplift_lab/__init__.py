@@ -3,4 +3,4 @@ uplift_lab: Thư viện phục vụ nghiên cứu suy luận nhân quả và mô
 trong khuôn khổ khóa luận tốt nghiệp theo tiếp cận Khoa học Thiết kế (DSR).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

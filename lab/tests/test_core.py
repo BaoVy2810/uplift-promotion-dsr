@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from uplift_lab.data import normalize_group_name, split_data_stratified
+from uplift_lab.data import normalize_group_name, split_data_stratified, stratified_sample
+from uplift_lab.features import add_x5_feature_bins, aggregate_x5_purchase_history, prepare_x5_client_profile
 from uplift_lab.evaluate import (
     calculate_mean_and_ci,
     calculate_ate,
@@ -92,3 +95,70 @@ def test_observed_incremental_profit_spend():
         contact_cost=1.0,
     )
     assert np.isclose(profit, 46.0)
+
+
+def test_stratified_sample_keeps_treatment_share():
+    df = pd.DataFrame(
+        {
+            "treatment": [0] * 50 + [1] * 50,
+            "visit": [0, 1] * 50,
+            "x": np.arange(100),
+        }
+    )
+    sample = stratified_sample(df, ["treatment", "visit"], frac=0.4, random_state=42)
+    assert len(sample) == 40
+    assert np.isclose(sample["treatment"].mean(), 0.5)
+
+
+def test_x5_purchase_aggregation_does_not_double_count_receipt_total(tmp_path: Path):
+    purchases = pd.DataFrame(
+        {
+            "client_id": ["a", "a", "a", "b"],
+            "transaction_id": ["t1", "t1", "t2", "t3"],
+            "transaction_datetime": [
+                "2018-01-01 10:00:00",
+                "2018-01-01 10:00:00",
+                "2018-01-10 10:00:00",
+                "2018-01-05 10:00:00",
+            ],
+            "purchase_sum": [100.0, 100.0, 40.0, 20.0],
+            "product_quantity": [1, 2, 1, 1],
+            "store_id": [1, 1, 1, 2],
+            "product_id": [11, 12, 13, 14],
+        }
+    )
+    parquet_path = tmp_path / "purchases.parquet"
+    purchases.to_parquet(parquet_path, index=False)
+    out = aggregate_x5_purchase_history(parquet_path).set_index("client_id")
+    assert out.loc["a", "frequency"] == 2
+    assert np.isclose(out.loc["a", "monetary"], 140.0)
+    assert out.loc["b", "frequency"] == 1
+    assert np.isclose(out.loc["b", "monetary"], 20.0)
+
+
+def test_x5_age_invalid_flag_and_bins():
+    clients = pd.DataFrame(
+        {
+            "client_id": ["a", "b", "c"],
+            "age": [19, 200, -1],
+            "gender": ["M", "F", "U"],
+            "first_issue_date": ["2017-01-01", "2017-01-01", "2017-01-01"],
+            "first_redeem_date": ["2017-02-01", None, "2017-03-01"],
+        }
+    )
+    profile = prepare_x5_client_profile(clients)
+    assert profile.loc[0, "age_invalid"] == 0
+    assert profile.loc[1, "age_invalid"] == 1
+    assert profile.loc[2, "age_invalid"] == 1
+
+    frame = pd.DataFrame(
+        {
+            "age_clean": [19.0, 30.0, 40.0, 60.0],
+            "monetary": [10.0, 20.0, 30.0, 40.0],
+            "frequency": [1, 2, 3, 4],
+            "recency_days": [5, 10, 15, 20],
+        }
+    )
+    binned = add_x5_feature_bins(frame)
+    assert "age_band" in binned.columns
+    assert binned["rfm_monetary_band"].nunique() == 4

@@ -1,0 +1,31 @@
+# D-005: Thiết kế sử dụng bộ X5 RetailHero
+
+**Ngày:** 01/12/2026  
+**Trạng thái:** Accepted  
+**Related:** G-12.11.26 Bảng 7; G-24.11.26 Mục 3.3; G-26.11.26 Mục 2; notebook `02_x5_eda.ipynb`; RQ1, RQ2
+
+## Context
+X5 là bộ dữ liệu chính vì có lịch sử giao dịch trước can thiệp, cho phép tự xây đặc trưng hành vi. Cần chốt phạm vi mẫu, vai trò biến kết quả, cách đọc dữ liệu lớn và chia tập trước khi huấn luyện mô hình.
+
+## Alternatives Considered
+1. **Dùng cả 400.162 khách (kể cả không nhãn)** — không có `target`/`treatment` cho phần unlabeled; không đánh giá được uplift.
+2. **Nạp purchases vào pandas / MongoDB website** — vượt RAM và trộn dữ liệu nghiên cứu với CSDL minh họa, trái G-24.11.26.
+3. **Chỉ dùng 200.039 khách có nhãn, Parquet + DuckDB, đặc trưng trước communication** — đúng ràng buộc của Thầy.
+
+## Decision
+- Chỉ phân tích 200.039 khách có nhãn trong `uplift_train`.
+- Can thiệp: `treatment_flg` (một lần liên lạc). Nhóm đối chứng: `treatment_flg = 0`.
+- Biến kết quả: `target` (mua sau liên lạc) cho cả RQ2 (Qini/AUUC) và RQ1 (lợi nhuận quan sát $\Pi(S)$), vì X5 không có `visit`/`spend` tách riêng.
+- Đặc trưng: RFM và hành vi giỏ hàng từ `purchases` (đã là lịch sử trước communication) + `age`/`gender` đã làm sạch. Gộp theo `transaction_id` trước khi cộng `purchase_sum`.
+- Lưu Parquet tại `data/interim/x5/`; truy vấn DuckDB/Polars. Không đưa dữ liệu X5 vào MongoDB.
+- Chia 60% train / 20% validation / 20% test, phân tầng `treatment` × `target`, seed 42. Test khóa đến khi đánh giá cuối.
+- SHAP hành vi được phép trên X5 (khác Criteo).
+- Chưa huấn luyện mô hình uplift.
+
+## Rationale and Evidence
+G-24.11.26 Mục 3.3 yêu cầu đúng các điểm trên. G-26.11.26 Mục 2 giải thích Hillstrom có dị biệt vừa phải, nên X5 là nơi kiểm tra RQ2 về đặc trưng hành vi. Pipeline và bảng EDA nằm ở `lab/reports/tables/x5_eda/`.
+
+## Consequences
+- Lợi ích: tái lập được trên máy cá nhân, tránh leakage thời gian, đúng vai trò bộ chính.
+- Hạn chế: `target` vừa là proxy kinh tế vừa là nhãn mô hình; biên lợi nhuận $m$ và $\delta$ vẫn giả định.
+- Rủi ro: age bất thường, khách không có lịch sử mua. Đã gắn cờ `age_invalid` và `no_pre_purchase`.
