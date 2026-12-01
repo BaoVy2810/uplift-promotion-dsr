@@ -1,7 +1,7 @@
 # D-001: Thiết kế so sánh cho bộ Hillstrom
 
-Ngày: 26/11/2026 (Cập nhật: 29/11/2026) | Trạng thái: Đã chốt theo góp ý của Thầy  
-Liên quan: G-24.11.26 (Mục 3); notebook `01_hillstrom_eda.ipynb`; RQ1, RQ2; Issue #1
+Ngày: 26/11/2026 (Cập nhật: 02/12/2026) | Trạng thái: Đã chốt theo góp ý của Thầy  
+Liên quan: G-24.11.26 (Mục 3); G-26.11.26 (Mục 2–4); notebook `01_hillstrom_eda.ipynb`; RQ1, RQ2; Issue #1
 
 ## Bối cảnh
 Hillstrom có 3 nhóm (email hàng nam, email hàng nữ, không gửi email / đối chứng) và 3 biến kết quả (visit, conversion, spend). Cần chốt cặp so sánh nhị phân và vai trò của từng biến kết quả cho RQ1, RQ2 trước khi huấn luyện mô hình.
@@ -26,9 +26,9 @@ Hillstrom có 3 nhóm (email hàng nam, email hàng nữ, không gửi email / �
    - Nhóm email nam ghi nhận **nhiều sự kiện mua hàng thực tế hơn** (267 đơn so với 189 đơn ở nhóm email nữ), giúp giảm phương sai và cho ước lượng uplift ổn định hơn với cùng quy mô mẫu (~21.300 khách mỗi nhóm).
    - Cặp email nữ vẫn được thực nghiệm và báo cáo đầy đủ như đã cam kết.
 2. **Bằng chứng kiểm tra dị biệt hiệu ứng (Subgroup Analysis & Interaction Tests):**
-   - Phân tích theo nhóm con cho thấy hiệu ứng ghé thăm website (`visit`) của email nam dao động trong khoảng 6,1% - 9,9% (nhóm `mens`: 7,1% vs 8,2%; `womens`: 6,9% vs 8,3%; `newbie`: 7,8% vs 7,5%; `channel`: 7,6% - 8,3%; `history_segment`: 6,8% - 9,9%).
-   - Phần lớn các khoảng tin cậy 95% của các nhóm con chồng lấn nhau; kiểm định tương tác $T \times X$ chỉ ghi nhận xu hướng ở `history_segment` và `womens`.
-   - Kết luận: Dị biệt hiệu ứng trên Hillstrom ở mức vừa phải. Do đó, mô hình uplift trên Hillstrom có thể chỉ vượt qua ngẫu nhiên ở mức khiêm tốn. Đây là căn cứ thực nghiệm quan trọng khẳng định **X5 RetailHero** (với lịch sử giao dịch phong phú) mới là bộ dữ liệu chính của đề tài.
+   - Theo G-26.11.26, EDA báo cáo ATE theo `mens`, `womens`, `newbie`, `channel`, `zip_code`, `history_segment` cho cả `men vs control` và `women vs control`, trên `visit` và `conversion`, kèm KTC 95% và kiểm định tương tác HC1.
+   - Nguồn số liệu duy nhất: [`hillstrom_subgroup_ate.csv`](../../lab/reports/tables/hillstrom_eda/hillstrom_subgroup_ate.csv) và [`hillstrom_interaction_tests.csv`](../../lab/reports/tables/hillstrom_eda/hillstrom_interaction_tests.csv). Forest plot được tạo riêng cho mỗi cặp trong `lab/reports/figures/hillstrom_eda/`.
+   - Đây là phân tích thăm dò nhiều phép kiểm định; không dùng p-value nhóm con để chọn biến hay chọn cặp. Kết quả nhóm con của cặp chính gợi ý dị biệt ở mức vừa phải; Hillstrom là bộ đối chiếu, còn **X5 RetailHero** là bộ chính nhờ lịch sử giao dịch phong phú.
 3. **Lý do chọn biến visit cho RQ2 và conversion/spend cho RQ1:**
    - Tỷ lệ conversion toàn bộ tập chỉ đạt 0,90% (đối chứng chỉ có 122 đơn). Nếu huấn luyện uplift trực tiếp trên conversion, tín hiệu rất yếu, phương sai mô hình lớn, khó so sánh công bằng giữa các thuật toán ở RQ2. Biến `visit` (14,7%, hơn 3.100 sự kiện) cung cấp đủ tín hiệu để so sánh năng lực phân tách của các phương pháp (S-Learner, T-Learner, X-Learner, Causal Forest).
    - Tuy nhiên, trong công thức lợi nhuận $\Delta \Pi(i) = \tau(i) m - \delta p_T(i) - c$, $\tau$ và $p_T$ phải gắn với việc mua hàng. Do đó, đánh giá kinh tế ở RQ1 bắt buộc phải quy đổi và đo lường trên `conversion` và `spend` quan sát được.
