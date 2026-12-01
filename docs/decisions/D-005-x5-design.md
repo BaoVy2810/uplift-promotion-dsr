@@ -9,17 +9,19 @@ X5 là bộ dữ liệu chính vì có lịch sử giao dịch trước can thi�
 
 ## Alternatives Considered
 1. **Dùng cả 400.162 khách (kể cả không nhãn)** — không có `target`/`treatment` cho phần unlabeled; không đánh giá được uplift.
-2. **Nạp purchases vào pandas / MongoDB website** — vượt RAM và trộn dữ liệu nghiên cứu với CSDL minh họa, trái G-24.11.26.
-3. **Chỉ dùng 200.039 khách có nhãn, Parquet + DuckDB, đặc trưng trước communication** — đúng ràng buộc của Thầy.
+2. **Tự xử lý purchases trong pandas / MongoDB website** — không phù hợp quy mô và trộn dữ liệu nghiên cứu với CSDL minh họa, trái G-24.11.26.
+3. **Dùng `fetch_x5` theo notebook scikit-uplift, sau đó Parquet + DuckDB/Polars và đặc trưng trước communication** — đúng nguồn thầy yêu cầu; API hiện tại tạm thời nạp purchases vào pandas trong bước fetch, nên máy chạy cần đủ RAM.
 
 ## Decision
 - Chỉ phân tích 200.039 khách có nhãn trong `uplift_train`.
+- Nguồn và API nạp liệu: `sklift.datasets.fetch_x5`; giữ đủ ba phần `train`, `clients`, `purchases`, cùng `target` và `treatment`. Cache theo data card X5, không chuyển dữ liệu gốc vào Git.
+- Sau bước fetch, chuyển các CSV trong cache sang Parquet và dùng DuckDB/Polars cho lịch sử mua; không lưu dữ liệu X5 vào MongoDB ứng dụng.
 - Can thiệp: `treatment_flg` (một lần liên lạc). Nhóm đối chứng: `treatment_flg = 0`.
 - Biến kết quả: `target` (mua sau liên lạc) cho cả RQ2 (Qini/AUUC) và RQ1 (lợi nhuận quan sát $\Pi(S)$), vì X5 không có `visit`/`spend` tách riêng.
 - Đặc trưng: RFM và hành vi giỏ hàng từ `purchases` (đã là lịch sử trước communication) + `age`/`gender` đã làm sạch. Gộp theo `transaction_id` trước khi cộng `purchase_sum`.
 - Lưu Parquet tại `data/interim/x5/`; truy vấn DuckDB/Polars. Không đưa dữ liệu X5 vào MongoDB.
 - Chia 60% train / 20% validation / 20% test, phân tầng `treatment` × `target`, seed 42. Test khóa đến khi đánh giá cuối.
-- SHAP hành vi được phép trên X5 (khác Criteo).
+- SHAP hành vi được phép trên X5.
 - Chưa huấn luyện mô hình uplift.
 
 ## Rationale and Evidence

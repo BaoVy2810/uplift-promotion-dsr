@@ -12,9 +12,9 @@
 - Điều khoản: dữ liệu công bố cho nghiên cứu. Chỉ dùng học thuật, không phân phối lại, không commit file gốc. Drive (nếu có) chỉ chia sẻ với Giảng viên hướng dẫn.
 
 ## 2. Cách tải
-- Tải bản v2.1 hiện hành từ liên kết tải trên [trang Criteo AI Lab](https://ailab.criteo.com/criteo-uplift-prediction-dataset/). URL S3 cũ trong bản scikit-uplift hiện trả lỗi.
-- `ensure_criteo_parquet(percent10=True)` chuyển full file sang Parquet theo luồng và tạo mẫu EDA phân tầng 10% theo `treatment` × `visit`. Khi mô hình hóa sau này, dùng full Parquet.
-- Lưu: `data/raw/criteo/` và `data/interim/criteo/*.parquet`. **Không commit.**
+- Tải qua API chuẩn của scikit-uplift: `sklift.datasets.fetch_criteo(target_col="all", treatment_col="all", data_home="data/raw", dest_subdir="criteo")`. Gói phân phối mô tả đây là bản sao của Criteo AI Lab; API trả đủ 12 đặc trưng, hai outcome và hai cột treatment/exposure.
+- Notebook tham khảo của thư viện: [EDA_Criteo_dataset.ipynb](https://github.com/maks-sh/scikit-uplift/blob/master/notebooks/EDA_Criteo_dataset.ipynb). API đọc dataset đầy đủ vào pandas khi nạp; pipeline chuyển file cache sang Parquet theo luồng và tạo mẫu EDA phân tầng 10% theo `treatment` × `visit`. Khi mô hình hóa sau này, dùng full Parquet.
+- Cache cục bộ tại `data/raw/criteo/`, Parquet tại `data/interim/criteo/`. **Không commit dữ liệu.** Trong lần chạy hiện tại, mirror scikit-uplift không tải được nên chưa có kết quả EDA.
 
 ## 3. Quy mô (mô tả gốc)
 - Dòng (full): 13.979.592

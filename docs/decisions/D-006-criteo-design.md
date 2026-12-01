@@ -14,8 +14,9 @@ Criteo dùng để kiểm tra khả năng mở rộng và độ ổn định. C�
 
 ## Decision
 - Can thiệp chính: `treatment` (tham gia RTB / không bị ngăn nhắm quảng cáo). Không dùng `exposure` làm $T$.
+- Nguồn và API nạp liệu: `sklift.datasets.fetch_criteo(target_col="all", treatment_col="all")`, theo notebook EDA chính thức của thư viện; dùng bản sao Criteo AI Lab do package phân phối.
 - RQ2: huấn luyện/so sánh trên `visit`. RQ1: lợi nhuận quan sát trên `conversion`.
-- EDA: tạo mẫu phân tầng 10% theo `treatment` × `visit` từ bản v2.1 hiện hành của Criteo AI Lab; khi mô hình hóa, dùng file đầy đủ theo analysis plan.
+- EDA: chuyển file package cache sang Parquet, tạo mẫu phân tầng 10% theo `treatment` × `visit`; khi mô hình hóa, dùng file đầy đủ theo analysis plan.
 - Class Transformation: dạng có trọng số theo $e(X)$, vì $P(T=1) \neq 0,5$.
 - Không SHAP / không diễn giải hành vi `f0`–`f11`. Heterogeneity EDA chỉ là tứ phân vị thăm dò.
 - Chia 60/20/20 phân tầng `treatment` × `visit`, seed 42.

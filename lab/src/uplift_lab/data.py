@@ -1,47 +1,22 @@
 """
 Mô-đun quản lý, nạp và phân chia dữ liệu thử nghiệm ngẫu nhiên có đối chứng (RCT).
 
-Hillstrom: nạp qua scikit-uplift.
-X5 RetailHero và Criteo: tải file gốc, chuyển Parquet, đọc bằng DuckDB/Polars
-để tránh nạp 45,8 triệu dòng lịch sử mua vào pandas (G-24.11.26 Mục 3.3).
+Hillstrom, X5 RetailHero và Criteo được lấy qua API dataset của scikit-uplift.
+Sau khi API cache nguồn, các tệp CSV được chuyển sang Parquet để phần xử lý
+lịch sử X5 dùng DuckDB/Polars. Lưu ý fetch_x5 của thư viện tự đọc purchases
+vào pandas trong lúc tải dữ liệu.
 """
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
 from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from sklift.datasets import fetch_hillstrom
-
-X5_FILES = {
-    "uplift_train.csv.gz": {
-        "url": "https://sklift.s3.eu-west-2.amazonaws.com/uplift_train.csv.gz",
-        "md5": "2720bbb659daa9e0989b2777b6a42d19",
-    },
-    "clients.csv.gz": {
-        "url": "https://sklift.s3.eu-west-2.amazonaws.com/clients.csv.gz",
-        "md5": "b9cdeb2806b732771de03e819b3354c5",
-    },
-    "purchases.csv.gz": {
-        "url": "https://sklift.s3.eu-west-2.amazonaws.com/purchases.csv.gz",
-        "md5": "48d2de13428e24e8b61d66fef02957a8",
-    },
-}
-
-CRITEO_FILES = {
-    "full": {
-        "filename": "criteo-uplift-v2.1.csv.gz",
-        "url": "https://criteostorage.blob.core.windows.net/criteo-research-datasets/criteo-uplift-v2.1.csv.gz",
-        # Criteo's current official download does not publish a checksum.
-        "md5": None,
-    },
-}
+from sklift.datasets import fetch_criteo, fetch_hillstrom, fetch_x5
 
 
 def default_raw_dir() -> Path:
@@ -52,41 +27,6 @@ def default_raw_dir() -> Path:
 def default_interim_dir() -> Path:
     """Thư mục dữ liệu trung gian Parquet mặc định của repo (không commit)."""
     return Path(__file__).resolve().parents[3] / "data" / "interim"
-
-
-def md5sum(path: Path, chunk_size: int = 2**20) -> str:
-    digest = hashlib.md5()
-    with path.open("rb") as handle:
-        while True:
-            chunk = handle.read(chunk_size)
-            if not chunk:
-                break
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def download_file(url: str, dest: Path, expected_md5: Optional[str] = None) -> Path:
-    """Tải một tệp nếu chưa có, kiểm tra md5 khi cung cấp."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and expected_md5 and md5sum(dest) == expected_md5:
-        return dest
-    if dest.exists() and expected_md5 and md5sum(dest) != expected_md5:
-        dest.unlink()
-
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    with urlopen(url) as response, tmp.open("wb") as handle:
-        while True:
-            chunk = response.read(2**20)
-            if not chunk:
-                break
-            handle.write(chunk)
-    tmp.replace(dest)
-
-    if expected_md5:
-        actual = md5sum(dest)
-        if actual != expected_md5:
-            raise ValueError(f"Checksum mismatch for {dest.name}: {actual} != {expected_md5}")
-    return dest
 
 
 def gzip_csv_to_parquet(csv_gz_path: Path, parquet_path: Path) -> Path:
@@ -255,33 +195,36 @@ def ensure_x5_parquet(
     raw.mkdir(parents=True, exist_ok=True)
     interim.mkdir(parents=True, exist_ok=True)
 
+    compressed_names = ("uplift_train.csv.gz", "clients.csv.gz", "purchases.csv.gz")
+    plain_names = tuple(name.removesuffix(".gz") for name in compressed_names)
+    source_pairs = zip(compressed_names, plain_names)
+    if not all((raw / gz_name).exists() or (raw / csv_name).exists() for gz_name, csv_name in source_pairs):
+        # fetch_x5 is the supported scikit-uplift dataset API. It caches the
+        # three source files under data_home/dest_subdir and validates hashes.
+        try:
+            fetch_x5(
+                data_home=str(raw.parent),
+                dest_subdir=raw.name,
+                download_if_missing=download_if_missing,
+            )
+        except (HTTPError, URLError, OSError) as exc:
+            raise RuntimeError(
+                "sklift.datasets.fetch_x5 could not load X5. Check the scikit-uplift "
+                "dataset mirror/network, then rerun the notebook. No EDA outputs were written."
+            ) from exc
+
     paths: Dict[str, Path] = {}
     mapping = {
         "uplift_train.csv.gz": "train.parquet",
         "clients.csv.gz": "clients.parquet",
         "purchases.csv.gz": "purchases.parquet",
     }
-    for filename, meta in X5_FILES.items():
+    for filename in compressed_names:
         compressed = raw / filename
         plain = raw / filename.removesuffix(".gz")
         source = compressed if compressed.exists() else plain
         if not source.exists():
-            if not download_if_missing:
-                raise FileNotFoundError(
-                    f"X5 file missing: {compressed}. Download the official archive from "
-                    "ODS.ai, extract uplift_train.csv, clients.csv, purchases.csv to data/raw/x5/."
-                )
-            try:
-                download_file(meta["url"], compressed, expected_md5=meta["md5"])
-                source = compressed
-            except (HTTPError, URLError) as exc:
-                raise RuntimeError(
-                    "The scikit-uplift X5 mirror is currently unavailable. Download the "
-                    "official RetailHero archive from ODS.ai and place uplift_train.csv, "
-                    "clients.csv, and purchases.csv in data/raw/x5/."
-                ) from exc
-        if source == compressed and md5sum(source) != meta["md5"]:
-            raise ValueError(f"Broken X5 file {filename}; remove it and re-download.")
+            raise FileNotFoundError(f"X5 source file missing after fetch_x5: {source}")
         parquet_name = interim / mapping[filename]
         paths[parquet_name.stem] = csv_to_parquet(source, parquet_name)
     return paths
@@ -320,31 +263,42 @@ def ensure_criteo_parquet(
     download_if_missing: bool = True,
 ) -> Path:
     """Tải Criteo (đầy đủ hoặc bản 10%) và chuyển sang Parquet."""
-    spec = CRITEO_FILES["full"]
     raw = Path(data_home) if data_home else default_raw_dir() / "criteo"
     interim = Path(interim_home) if interim_home else default_interim_dir() / "criteo"
     raw.mkdir(parents=True, exist_ok=True)
     interim.mkdir(parents=True, exist_ok=True)
 
-    gz_path = raw / spec["filename"]
-    plain_path = raw / spec["filename"].removesuffix(".gz")
-    if not gz_path.exists() and not plain_path.exists():
-        if not download_if_missing:
-            raise FileNotFoundError(
-                f"Criteo data missing: {gz_path}. Download v2.1 from the official Criteo page."
-            )
-        download_file(spec["url"], gz_path, expected_md5=spec["md5"])
-    elif gz_path.exists() and spec["md5"] and md5sum(gz_path) != spec["md5"]:
-        raise ValueError(f"Broken Criteo file {spec['filename']}; delete and re-download.")
-
-    full_parquet = interim / "criteo.parquet"
+    gz_path = raw / "criteo.csv.gz"
+    plain_path = raw / "criteo.csv"
+    full_parquet = interim / "criteo_sklift.parquet"
     if not full_parquet.exists():
+        if not gz_path.exists() and not plain_path.exists():
+            if not download_if_missing:
+                raise FileNotFoundError(
+                    f"Criteo data missing: {gz_path}. Load it with sklift.datasets.fetch_criteo."
+                )
+            try:
+                # The package API downloads and validates its bundled Criteo copy.
+                # It returns a Bunch, while the cached CSV is streamed to Parquet below.
+                fetch_criteo(
+                    target_col="all",
+                    treatment_col="all",
+                    data_home=str(raw.parent),
+                    dest_subdir=raw.name,
+                    download_if_missing=True,
+                )
+            except (HTTPError, URLError, OSError) as exc:
+                raise RuntimeError(
+                    "sklift.datasets.fetch_criteo could not load Criteo. Check the "
+                    "scikit-uplift dataset mirror/network, then rerun the notebook. "
+                    "No EDA outputs were written."
+                ) from exc
         csv_to_parquet(gz_path if gz_path.exists() else plain_path, full_parquet)
 
     if not percent10:
         return full_parquet
 
-    sample_parquet = interim / "criteo10.parquet"
+    sample_parquet = interim / "criteo_sklift10.parquet"
     if not sample_parquet.exists():
         import polars as pl
 

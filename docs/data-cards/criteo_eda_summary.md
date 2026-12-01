@@ -4,6 +4,8 @@
 **Căn cứ:** G-24.11.26 Mục 3.3; G-26.11.26 Mục 4.3; D-006  
 **Notebook:** [`../../lab/notebooks/03_criteo_eda.ipynb`](../../lab/notebooks/03_criteo_eda.ipynb)
 
+> **Trạng thái:** Pipeline và notebook đã sẵn sàng, nhưng chưa xuất bảng/hình vì dữ liệu Criteo chưa có trong `data/raw/criteo/`. Những đường dẫn CSV bên dưới là danh sách đầu ra dự kiến; chưa phải kết quả đã tính.
+
 Số liệu định lượng lấy từ các bảng CSV, không chép tay:
 
 | Nội dung | Bảng / hình |

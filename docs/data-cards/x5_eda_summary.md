@@ -4,6 +4,8 @@
 **Căn cứ:** G-24.11.26 Mục 3.3 và 6.3; D-005  
 **Notebook:** [`../../lab/notebooks/02_x5_eda.ipynb`](../../lab/notebooks/02_x5_eda.ipynb)
 
+> **Trạng thái:** Pipeline và notebook đã sẵn sàng, nhưng chưa xuất bảng/hình vì các tệp dữ liệu gốc chưa có trong `data/raw/x5/`. Những đường dẫn CSV bên dưới là danh sách đầu ra dự kiến; chưa phải kết quả đã tính.
+
 Số liệu định lượng lấy từ các bảng CSV, không chép tay:
 
 | Nội dung | Bảng / hình |
