@@ -2,9 +2,9 @@
 
 **Dự án:** Cá nhân hóa khuyến mãi dựa trên mô hình Uplift trong Thương mại điện tử theo tiếp cận Khoa học thiết kế (DSR)  
 **Tài liệu:** `docs/analysis_plan.md`  
-**Phiên bản:** v2.0 | **Ngày cập nhật:** 29/11/2026  
+**Phiên bản:** v2.3 | **Ngày cập nhật:** 01/12/2026
 **Trạng thái:** Đã chốt và khóa trước khi huấn luyện mô hình (Chưa huấn luyện bất kỳ mô hình uplift nào)  
-**Căn cứ:** Ý kiến hướng dẫn của Thầy G-24.11.26 (Mục 3, Mục 4, Mục 6.3); Decision Log D-001; Notebook `01_hillstrom_eda.ipynb`
+**Căn cứ:** Ý kiến hướng dẫn của Thầy G-24.11.26 (Mục 3, Mục 4) và G-26.11.26 (Mục 2-5); Decision Log D-001; Notebook `01_hillstrom_eda.ipynb`
 
 ---
 
@@ -43,7 +43,15 @@ Do đó, nghiên cứu áp dụng chiến lược phân chia phân định theo 
    - Quy trình cross-fitting được **lặp lại trên 5 random seeds** (`SEED` $\in \{42, 101, 202, 303, 404\}$). Độ dao động giữa các lần lặp cung cấp bằng chứng định lượng về độ ổn định cho RQ2.
    - Siêu tham số của mô hình được cố định trước hoặc tinh chỉnh bằng cross-validation lồng bên trong (nested CV trên tập huấn luyện của từng fold).
 2. **Đối với bộ dữ liệu X5 RetailHero (bộ dữ liệu chính):**
-   - Do có quy mô lớn (200.039 khách hàng có nhãn và 45,8 triệu dòng lịch sử), áp dụng quy trình chia cố định: 60% Train, 20% Validation (tinh chỉnh siêu tham số), 20% Test (khóa kín, chỉ mở 1 lần duy nhất khi đánh giá).
+   - Chỉ dùng 200.039 khách có nhãn. Đặc trưng chỉ tính từ lịch sử mua trước thời điểm liên lạc, tổng hợp bằng DuckDB/Polars trên Parquet.
+   - Do có quy mô lớn (200.039 khách hàng có nhãn và 45,8 triệu dòng lịch sử), áp dụng quy trình chia cố định: 60% Train, 20% Validation (tinh chỉnh siêu tham số), 20% Test (khóa kín, chỉ mở 1 lần duy nhất khi đánh giá), phân tầng `treatment_flg` × `target`, seed 42.
+   - Biến kết quả: `target` (mua sau liên lạc) cho cả RQ2 và RQ1. SHAP hành vi được phép trên X5.
+3. **Đối với bộ dữ liệu Criteo Uplift (mở rộng và độ ổn định):**
+   - Can thiệp ITT: cột `treatment` (tham gia đấu giá / không bị ngăn nhắm). Không dùng `exposure` làm biến can thiệp.
+   - RQ2 dùng `visit`; RQ1 đánh giá $\Pi(S)$ trên `conversion`.
+   - Chia cố định 60/20/20 phân tầng `treatment` × `visit`, seed 42. EDA được phép chạy trên bản 10% hoặc mẫu phân tầng; đánh giá mô hình sau này trên file đầy đủ cùng schema.
+   - Không dùng SHAP để diễn giải 12 đặc trưng ẩn danh. Phần “đặc trưng hành vi nào giải thích đáp ứng” của RQ2 chỉ trả lời bằng X5 và Hillstrom.
+   - $P(T=1)\approx 0,85$: Class Transformation bắt buộc dùng dạng có trọng số theo $e(X)$.
 
 ---
 
@@ -127,3 +135,6 @@ $$\Pi_{spend}(S) = |S| \times \left[ g \cdot \left( \bar{s}_T(S) - \bar{s}_C(S) 
 |---|:---:|---|---|:---:|
 | 26/11/2026 | v1.0 | Khởi tạo Kế hoạch phân tích thực nghiệm ban đầu. | Thiết lập khung nghiên cứu DSR và preregistration. | **Chưa huấn luyện mô hình nào** |
 | 29/11/2026 | v2.0 | 1. Sửa công thức đánh giá lợi nhuận sang **kết quả quan sát thực tế $\Pi(S)$** thay vì dùng dự đoán mô hình.<br>2. Chuyển thiết kế phân chia Hillstrom sang **5-Fold Cross-Fitting (5 seeds)** (Chernozhukov et al., 2018) do số đơn mua ở test quá ít.<br>3. Làm rõ mô hình Propensity huấn luyện trên nhóm nhận email ($T=1$).<br>4. Bổ sung kiểm tra hiệu chỉnh xác suất (calibration) và cơ chế dừng ở ngưỡng $\Delta \Pi = 0$ cho Policy 4.<br>5. Bổ sung công thức Class Transformation có trọng số khi $P(T=1) \ne 0.5$. | Tiếp thu đầy đủ ý kiến hướng dẫn của Thầy (G-24.11.26 Mục 4). Đảm bảo tính khách quan và nghiêm ngặt học thuật. | **Xác nhận: Vẫn chưa huấn luyện bất kỳ mô hình uplift nào. Bản sửa đổi này được khóa trước khi chạy mô hình.** |
+| 01/12/2026 | v2.1 | Bổ sung giao thức dữ liệu cho X5 (200.039 khách có nhãn, Parquet/DuckDB, RFM trước communication, 60/20/20) và Criteo (ITT `treatment`, EDA 10%/mẫu phân tầng, cấm SHAP hành vi, class transformation có trọng số). | G-24.11.26 Mục 3.3; triển khai EDA hai bộ còn lại trước khi mô hình hóa. | **Xác nhận: Vẫn chưa huấn luyện bất kỳ mô hình uplift nào.** |
+| 01/12/2026 | v2.2 | Ghi rõ thứ tự RQ2/RQ1; bổ sung RQ1 proxy `visit`; khóa Criteo class transformation có trọng số; gắn pipeline EDA Hillstrom/X5/Criteo và báo cáo dị biệt trước mô hình hóa. | G-26.11.26 Mục 2–5. Các thay đổi được ghi trước mọi huấn luyện mô hình. | **Chưa huấn luyện mô hình uplift nào; chờ giảng viên duyệt analysis plan.** |
+| 02/12/2026 | v2.3 | Cập nhật Criteo sang bản v2.1 chính thức; mẫu EDA 10% được rút phân tầng theo `treatment` × `visit`. X5 cho phép dùng CSV giải nén từ ODS khi mirror scikit-uplift trả lỗi. | Liên kết cũ của Criteo trả 404 và mirror X5 trả 403 trong lần chạy; cập nhật giao thức tải để tránh dùng nhầm nguồn lỗi. | **Chưa huấn luyện mô hình uplift nào; chờ giảng viên duyệt analysis plan.** |

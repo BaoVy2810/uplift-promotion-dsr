@@ -186,9 +186,9 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 
 | Notebook | Description | Status |
 |---|---|---|
-| `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | In progress |
-| `02_eda_x5.ipynb` | Exploratory data analysis of X5 RetailHero | Planned |
-| `03_eda_criteo.ipynb` | Exploratory data analysis of Criteo | Planned |
+| `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed (EDA only) |
+| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | In progress |
+| `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | In progress |
 | Future notebooks | Feature engineering, model training, and evaluation | Planned |
 
 Before running the notebooks:
@@ -251,9 +251,9 @@ Key principles:
 | Zotero organization | In progress |
 | GitHub repository | Initial setup |
 | Python environment | Initial setup completed |
-| Hillstrom EDA | In progress |
-| X5 data exploration | Pending |
-| Criteo data exploration | Pending |
+| Hillstrom EDA | Completed (EDA only; no uplift training) |
+| X5 data exploration | In progress |
+| Criteo data exploration | In progress |
 | Uplift model experiments | Not started |
 | Web application | Not started |
 
