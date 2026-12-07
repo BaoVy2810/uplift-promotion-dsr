@@ -1,0 +1,8 @@
+metric,value,analysis_scope
+n_rows_full_dataset,13979592.0,full_dataset
+treatment_share,0.8500001287591226,full_dataset
+exposure_share,0.03063122299992732,full_dataset
+visit_rate,0.046992000911042324,full_dataset
+conversion_rate,0.002916680257907384,full_dataset
+n_missing_rows,0.0,full_dataset
+n_rows_eda_sample,1397962.0,stratified_10pct_sample

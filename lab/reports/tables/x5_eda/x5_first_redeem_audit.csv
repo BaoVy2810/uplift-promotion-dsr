@@ -1,0 +1,2 @@
+cutoff,n_treatment,n_control,post_cutoff_rate_treatment,post_cutoff_rate_control,difference_treatment_minus_control,ci_low,ci_high,p_value,feature_decision
+2019-03-18T23:40:03,99981,100058,0.11492183514867825,0.11103559935237563,0.003886235796302623,0.0011117572853645654,0.006660714307240681,0.006044854340068406,exclude first_redeem fields

@@ -1,0 +1,13 @@
+variable,type,test,stat,p_value,analysis_scope
+f0,continuous,Kruskal-Wallis,0.059648033829325826,0.8070531045392881,stratified_10pct_sample
+f1,continuous,Kruskal-Wallis,104.64174173809519,1.4634117930717689e-24,stratified_10pct_sample
+f2,continuous,Kruskal-Wallis,0.09588994776372448,0.7568187475948047,stratified_10pct_sample
+f3,continuous,Kruskal-Wallis,303.1198187414983,6.887783027868806e-68,stratified_10pct_sample
+f4,continuous,Kruskal-Wallis,39.92470107749804,2.639441365683993e-10,stratified_10pct_sample
+f5,continuous,Kruskal-Wallis,131.6743511871307,1.76290760507845e-30,stratified_10pct_sample
+f6,continuous,Kruskal-Wallis,194.68780241579324,3.0140383256365355e-44,stratified_10pct_sample
+f7,continuous,Kruskal-Wallis,123.9334047139547,8.711897250334934e-29,stratified_10pct_sample
+f8,continuous,Kruskal-Wallis,27.533146762162236,1.5442511970473558e-07,stratified_10pct_sample
+f9,continuous,Kruskal-Wallis,52.24645106819146,4.895433189829271e-13,stratified_10pct_sample
+f10,continuous,Kruskal-Wallis,41.30895345680643,1.2997220143880772e-10,stratified_10pct_sample
+f11,continuous,Kruskal-Wallis,7.032856008729149,0.008002762304042444,stratified_10pct_sample
