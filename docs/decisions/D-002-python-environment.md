@@ -1,6 +1,6 @@
 # D-002: Lựa chọn và quản lý môi trường phân tích dữ liệu Python
 
-Ngày: 26/11/2026 (Cập nhật: 29/11/2026) | Trạng thái: Đã cập nhật  
+Ngày: 26/11/2026 (Cập nhật: 07/12/2026) | Trạng thái: Đã cập nhật
 Liên quan: G-24.11.26 (Mục 5, 6.2); Issue #2
 
 ## Bối cảnh
@@ -24,7 +24,8 @@ Nghiên cứu đòi hỏi sử dụng nhiều thư viện về suy luận nhân 
 - Tách biệt rõ ràng: code thí nghiệm trong `lab/notebooks/`, code dùng chung đóng gói vào thư viện `lab/src/uplift_lab/` với cấu hình `pyproject.toml` và `pytest.ini`.
 
 ## Lý do và bằng chứng
-- **Bằng chứng kiểm tra thực nghiệm (Smoke test):** File kiểm tra [`lab/tests/test_smoke_uplift.py`](../lab/tests/test_smoke_uplift.py) đã thực hiện huấn luyện thành công các mô hình SoloModel (S-Learner) và ClassTransformation từ `scikit-uplift` kết hợp `LightGBM` trên tập dữ liệu mẫu 1.000 dòng.
+- **Smoke tests:** [`lab/tests/test_smoke_uplift.py`](../lab/tests/test_smoke_uplift.py) có kiểm tra scikit-uplift/LightGBM, EconML và CausalML trên dữ liệu nhỏ. Thư viện tùy chọn hiện `SKIPPED` trong Python tối giản; nếu thiếu trong môi trường dự án `uplift-promotion-dsr`, test thất bại thay vì báo đạt giả. Chưa xác nhận kết quả chạy sau lần cập nhật 07/12.
+- `pyproject.toml` khai báo `duckdb`, `polars`, `pyarrow` và `huggingface-hub`; `environment.yml` là môi trường khóa cho các gói causal-ML và phiên bản runtime.
 - Các gói cốt lõi (scikit-uplift 0.5.1, LightGBM, SHAP, DuckDB, Polars) chạy ổn định trong quá trình thực hiện EDA Hillstrom (kết quả tính toán khớp hoàn toàn với kiểm tra độc lập của Thầy).
 - Việc ghim phiên bản cụ thể trong `environment.yml` giúp giảm thiểu rủi ro trôi dạt phiên bản (version drift) khi cài đặt trên môi trường mới.
 

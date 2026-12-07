@@ -22,6 +22,7 @@ docs/
 | `decisions/` | Formal Decision Logs following DSRM guidelines. |
 | `research-log/` | Records weekly research progress, activities, findings, and challenges. |
 | `decisions/` | Documents important project and research decisions, including their rationale and alternatives. |
+Current dataset decisions are recorded in D-005 (X5) and D-006 (Criteo). D-007 documents the proposed fairness sensitivity analysis for age/gender; its status remains **Proposed** until em and Thầy confirm the analysis design. Incomplete working drafts are kept out of the tracked documentation index until they have been reviewed and completed.
 
 ## 2. Research Log Naming Convention
 

@@ -26,11 +26,11 @@ The proposed system aims to support marketing decisions under budget and cost co
 
 **RQ1:** Under the same budget constraints and different cost structures, which targeting policy (random, propensity, uplift, or profit-based uplift) generates the highest incremental conversions and incremental profit?
 
-**RQ2:** How do different uplift estimation methods compare in effectiveness and stability across datasets with different characteristics? Which behavioral features explain treatment responsiveness?
+**RQ2:** How do uplift estimation methods compare in effectiveness and stability across datasets with different characteristics? Which pre-treatment behavioral features are associated with response heterogeneity?
 
 **RQ3:** Is the proposed artefact useful, easy to use, and trustworthy for marketing and e-commerce decision-making according to expert evaluations?
 
-RQ1 and RQ2 are answered through analysis of public randomized datasets. RQ3 is a separate Design Science evaluation of the artefact with 8–15 marketing, e-commerce operations, or analytics experts, focused on the `/admin` campaign workflow and dashboard. Planned evidence includes scenario tasks, System Usability Scale (SUS), usefulness/ease-of-use questions based on TAM, and short interviews. The evaluation has not started. See [`docs/analysis_plan.md`](docs/analysis_plan.md) and [`docs/decisions/D-004-angular-architecture.md`](docs/decisions/D-004-angular-architecture.md).
+RQ1 and RQ2 use public randomized datasets. Behavioral interpretation is limited to the identifiable pre-treatment features in Hillstrom and X5; Criteo's `f0`–`f11` are anonymous and will not be interpreted with SHAP. RQ3 is a separate Design Science evaluation with 8–15 marketing, e-commerce operations, or analytics experts, focused on the `/admin` campaign workflow and dashboard. The protocol proposes scenario tasks, the System Usability Scale (SUS), usefulness/ease-of-use questions based on TAM, and short interviews. The artefact and expert evaluation have not started. See [`docs/analysis_plan.md`](docs/analysis_plan.md) and [`docs/decisions/D-004-angular-architecture.md`](docs/decisions/D-004-angular-architecture.md).
 
 ## 4. Research Methodology
 
@@ -43,11 +43,11 @@ The evaluation consists of two main layers:
 
 ## 5. Datasets
 
-| Dataset | Role | Main characteristics |
+| Dataset | Role and current EDA | Source and terms |
 |---|---|---|
-| Hillstrom | Preliminary exploration and generalization | Email marketing experiment; approximately 64,000 customers |
-| X5 RetailHero | Main dataset | Retail communication intervention; historical purchase records |
-| Criteo Uplift | Scalability and stability evaluation | Large-scale online advertising experiment |
+| Hillstrom | Completed preliminary EDA; 64,000 customers; email experiment | See [`Hillstrom data card`](docs/data-cards/hillstrom.md) |
+| X5 RetailHero | Main dataset; 200,039 labeled customers; pre-contact purchase history; RFM EDA completed | [ODS.ai source](https://ods.ai/competitions/x5-retailhero-uplift-modeling/data); the page does not state a dataset license, so the raw files are not redistributed |
+| Criteo Uplift v2.1 | Extension for scale/stability; full-data rate, ATE, SMD summaries and 10% exploratory checks completed | [Official Criteo Hugging Face dataset](https://huggingface.co/datasets/criteo/criteo-uplift); dataset card lists CC BY-NC-SA 4.0 |
 
 Public research datasets are stored locally and are not committed to this repository.
 
@@ -68,6 +68,8 @@ Dataset sources, licenses, preprocessing procedures, and limitations are documen
 - DuckDB / Polars
 - MLflow
 - JupyterLab
+
+SHAP interpretation is not used for Criteo because its features are anonymous. Any fairness sensitivity analysis involving X5 age/gender remains a proposed offline comparison in D-007, not an approved targeting policy.
 
 ### Application (Planned)
 
@@ -90,7 +92,7 @@ uplift-promotion-dsr/
 ├── .gitignore
 ├── .env.example
 ├── environment.yml             # Python environment configuration
-├── environment-lock.yml        # Resolved environment snapshot
+├── environment-lock-osx-arm64.yml # macOS ARM environment snapshot
 ├── docker-compose.yml          # Planned application orchestration
 │
 ├── data/                       # Research datasets (not committed)
@@ -118,7 +120,7 @@ uplift-promotion-dsr/
 ├── docs/
 │   ├── research-log/           # Weekly research progress
 │   ├── decisions/              # Research and technical decisions
-│   ├── data-cards/             # Dataset documentation
+│   ├── data-cards/             # Dataset cards and EDA reports
 │   └── analysis_plan.md        # Pre-analysis plan for RQ1/RQ2 and RQ3 evaluation
 │
 └── references/
@@ -145,7 +147,7 @@ cd uplift-promotion-dsr
 
 ### 8.3 Create the Python Environment
 
-Create the environment from the project configuration:
+Create the environment from the primary project configuration:
 
 ```bash
 conda env create -f environment.yml
@@ -157,7 +159,21 @@ Activate it:
 conda activate uplift-promotion-dsr
 ```
 
+The project configuration includes `huggingface-hub`. If this environment already existed before that dependency was added, update it:
+
+```bash
+conda env update -n uplift-promotion-dsr -f environment.yml
+```
+
+If the Criteo notebook reports `ModuleNotFoundError: huggingface_hub`, install the package in the active environment with `python -m pip install "huggingface-hub>=0.24.0"`, then restart the Jupyter kernel. Check that `sys.executable` in the notebook points to this environment before rerunning the Criteo cell.
+
 ### 8.4 Register the Jupyter Kernel
+
+If JupyterLab or IPython kernel support is missing from the environment, install it first:
+
+```bash
+conda install -c conda-forge jupyterlab ipykernel
+```
 
 ```bash
 python -m ipykernel install --user \
@@ -178,10 +194,10 @@ Select the kernel:
 ### 8.6 Environment Reproducibility
 
 - `environment.yml` provides the primary environment configuration for setting up the project.
-- `environment-lock.yml` records the resolved packages and versions from the current environment.
+- `environment-lock-osx-arm64.yml` is an OS-specific snapshot for macOS ARM; use `environment.yml` as the primary cross-platform configuration.
 - Update the environment configuration whenever important dependencies change.
 
-The primary setup instruction is to use `environment.yml`. The lock file is provided as an additional reproducibility reference.
+The primary setup instruction is to use `environment.yml`. The lock file is an additional platform-specific reference; regenerate it after dependency changes before relying on it for a clean environment.
 
 ## 9. Running the Research Notebooks
 
@@ -189,21 +205,21 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 
 | Notebook | Description | Status |
 |---|---|---|
-| `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed (EDA only) |
-| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Completed (EDA only; no uplift training) |
-| `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | Prepared; waiting for local data file |
+| `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed (EDA only; no uplift training) |
+| `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Completed on 200,039 labeled customers; includes RFM and `first_redeem_date` audit |
+| `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | v2.1 verified; full-data rates, outcomes, ATE and SMD; 10% sample for quick balance/heterogeneity checks |
 | Future notebooks | Feature engineering, model training, and evaluation | Planned |
 
 Before running the notebooks:
 
 1. Set up the Python environment.
 2. Review the corresponding dataset documentation in `docs/data-cards/`.
-3. Run the notebook; X5 and Criteo are loaded through `sklift.datasets.fetch_x5` and `fetch_criteo`, which cache source files under `data/raw/`.
-4. If the scikit-uplift mirror is unavailable, the notebook will stop with a download error; rerun after the package source is accessible.
+3. For X5, download `retailhero-uplift.zip` from [ODS.ai](https://ods.ai/competitions/x5-retailhero-uplift-modeling/data), then place `clients.csv`, `purchases.csv`, and `uplift_train.csv` in `data/raw/x5/`. The loader checks their row counts and pinned SHA-256 values.
+4. For Criteo, `03_criteo_eda.ipynb` fetches `criteo-research-uplift-v2.1.csv.gz` from the official [Criteo Hugging Face dataset](https://huggingface.co/datasets/criteo/criteo-uplift), pins the repository revision, and checks Parquet row/column counts. It requires network access and `huggingface-hub`.
 
 Raw datasets should not be modified directly.
 
-Each EDA notebook calls a reusable function from `lab/src/uplift_lab/pipelines.py` and writes CSV tables and PNG figures to matching dataset folders under `lab/reports/tables/` and `lab/reports/figures/`. X5/Criteo report folders are created by the pipeline but remain empty until their raw datasets are available locally. Hillstrom outputs are present because its dataset is available in this workspace. See the dataset-specific instructions in [`docs/data-cards/x5.md`](docs/data-cards/x5.md) and [`docs/data-cards/criteo.md`](docs/data-cards/criteo.md).
+Each EDA notebook calls reusable functions from `lab/src/uplift_lab/` and writes CSV tables and PNG figures under `lab/reports/tables/` and `lab/reports/figures/`. X5 includes baseline-control and ATE by monetary/frequency quartile; its `first_redeem_date` audit found a post-cutoff treatment/control difference, so those fields are excluded from features. Criteo full-data summaries use DuckDB over Parquet; balance and subgroup checks are marked as 10% sample results. Detailed findings are in the [Hillstrom](docs/data-cards/hillstrom_eda_summary.md), [X5](docs/data-cards/x5_eda_summary.md), and [Criteo](docs/data-cards/criteo_eda_summary.md) reports. Do not commit raw datasets, Parquet files, or local source manifests.
 
 Run the matching notebook in JupyterLab after placing its data under `data/raw/`. The equivalent Python entry points are `run_hillstrom_eda()`, `run_x5_eda()`, and `run_criteo_eda()` in `uplift_lab.pipelines`. These EDA entry points do not train uplift models.
 
@@ -211,10 +227,11 @@ Run the matching notebook in JupyterLab after placing its data under `data/raw/`
 
 To support reproducible research:
 
-- Fix and document random seeds for experiments.
+- Fix and document random seeds for experiments and data splits.
 - Record package versions and environment configurations.
 - Separate raw, intermediate, and processed datasets.
 - Calculate behavioral features using only information available before treatment.
+- Record whether every result uses the full dataset or a sampled subset.
 - Document research decisions in `docs/decisions/`.
 - Record weekly progress in `docs/research-log/`.
 - Predefine the analysis procedure before model training.
@@ -228,7 +245,7 @@ Reusable functions should be implemented in `lab/src/uplift_lab/` rather than du
 - Personal access tokens, passwords, API keys, and `.env` files must not be committed.
 - Research datasets are kept separate from the application's MongoDB database.
 - The application is designed to minimize collected customer information and support consent management.
-- No sensitive personal attributes are used for promotion targeting.
+- The proposed primary targeting policy excludes sensitive attributes. D-007 proposes an offline comparison with and without age/gender to quantify the observed-profit difference; Thầy's confirmation is still needed before locking that design. The comparison model is not a deployable targeting policy.
 
 ## 12. Git Workflow and Code Conventions
 
@@ -249,20 +266,20 @@ Key principles:
 
 ## 13. Current Research Status
 
-**Current phase:** Research preparation and preliminary data exploration.
+**Current phase:** Research preparation and preliminary EDA; model training has not started.
 
-| Task | Status |
+| Workstream | Current status |
 |---|---|
-| Research brief | Completed – revision in progress |
-| Literature review | 6/15 papers – expanding |
-| Zotero organization | In progress |
-| GitHub repository | Initial setup |
-| Python environment | Initial setup completed |
-| Hillstrom EDA | Completed (EDA only; no uplift training) |
-| X5 EDA | Completed (EDA only; local RetailHero CSVs; no uplift training) |
-| Criteo EDA | Pipeline/notebook prepared; awaiting local dataset file |
+| Research Brief v2 | Maintained in Google Docs/Drive; review and revisions are separate from this repository |
+| Literature Matrix | v2 has 17 papers; expanding toward 30 using a documented search/snowballing process |
+| Zotero and `library.bib` | Bibliography is being reconciled with the Literature Matrix and dataset citations |
+| Repository and Python environment | Shared loaders and EDA pipelines are in place; Hugging Face dependency is included in `environment.yml` |
+| Hillstrom EDA | Complete; no uplift model trained |
+| X5 EDA | Complete on 200,039 labeled customers; RFM pattern and temporal audit documented |
+| Criteo EDA | v2.1 verified; full-data descriptive summaries and 10% exploratory checks complete |
+| Analysis plan | v2.7 updated with the latest data checks; review/commit before the planned model stage from 14/12/2026 |
 | Uplift model experiments | Not started |
-| RQ3 artefact build and expert evaluation | Not started; evaluation protocol to be finalized |
+| RQ3 artefact and expert evaluation | Protocol documented; artefact build and evaluation have not started |
 | Web application | Not started |
 
 ## 14. Project Documentation
@@ -272,13 +289,19 @@ Key principles:
 | `docs/research-log/` | Weekly research progress |
 | `docs/decisions/` | Research and technical decision records |
 | `docs/data-cards/` | Dataset documentation and usage restrictions |
+| `docs/data-cards/*_eda_summary.md` | Findings, figures, output tables, methods, and limits for each EDA |
 | `docs/analysis_plan.md` | Predefined experimental analysis plan |
 | `references/library.bib` | Bibliography exported from Zotero |
 | `CONTRIBUTING.md` | Git workflow and code conventions |
 
 ## 15. License
 
-This project is released under the MIT License. See `LICENSE` for details.
+The original code in this repository is released under the MIT License; see `LICENSE`.
+That license does **not** apply to third-party datasets. Criteo's Hugging Face dataset
+card identifies its data as CC BY-NC-SA 4.0. The ODS.ai X5 competition page does not
+state a dataset license, so its terms remain unclear; do not redistribute its files.
+See the individual [Criteo](docs/data-cards/criteo.md) and [X5](docs/data-cards/x5.md)
+data cards for source-specific terms and citations.
 
 ---
 

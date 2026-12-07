@@ -1,34 +1,124 @@
-# Báo cáo EDA X5 RetailHero
+# Báo cáo khám phá sơ bộ bộ dữ liệu X5 RetailHero
 
-**Ngày chạy:** 02/12/2026
+**Ngày chạy EDA:** 07/12/2026
 
-**Căn cứ:** G-24.11.26 Mục 3.3 và 6.3; G-26.11.26 Mục 2; D-005
+**Trạng thái:** EDA hoàn tất; chưa huấn luyện mô hình uplift.
 
-**Notebook:** [`../../lab/notebooks/02_x5_eda.ipynb`](../../lab/notebooks/02_x5_eda.ipynb)
+**Căn cứ feedback:** G-24.11.26 Mục 3.3 và 6.3; G-26.11.26 Mục 2; G-02.12.26 Mục 2.2–3; D-005 và D-007.
 
-> **Trạng thái:** EDA hoàn tất trên 200.039 khách có nhãn. Chưa huấn luyện mô hình uplift. Các kết quả bên dưới được tạo từ các CSV trong `lab/reports/tables/x5_eda/`; dữ liệu raw và Parquet nằm trong vùng Git ignore.
+**Notebook:** [`02_x5_eda.ipynb`](../../lab/notebooks/02_x5_eda.ipynb) · **Data card:** [`x5.md`](x5.md)
 
-## Kết quả chính
+> **Kết luận chính:** Trong EDA, tỷ lệ mua nền tăng rõ theo monetary và frequency, còn ATE của liên lạc giảm ở các tứ phân vị cao. Đây là tín hiệu thăm dò phù hợp với giả thuyết “sure things” mà Thầy góp ý: chính sách chỉ dự đoán xác suất mua có thể ưu tiên những khách vốn đã dễ mua, trong khi uplift của liên lạc ở họ thấp hơn. Đây chưa phải kết quả so sánh mô hình hay chính sách.
 
-- **Cỡ mẫu:** 200.039 khách; treatment 99.981 (49,98%), control 100.058 (50,02%). Không thiếu `client_id`; 0,46% hồ sơ có tuổi ngoài khoảng hợp lệ.
-- **Outcome `target`:** control 60,33% (KTC 95%: 60,02–60,63%); treatment 63,65% (63,35–63,95%). ATE thô là **+3,32 điểm phần trăm** (KTC 95%: +2,90 đến +3,75 điểm phần trăm).
-- **Cân bằng đặc trưng:** |SMD| lớn nhất là 0,0082 (`tenure_days`), nhỏ hơn ngưỡng mô tả 0,10. Kiểm định phi tham số đánh dấu một số khác biệt nhỏ (`monetary`, `total_units`); diễn giải cùng SMD và không xem p-value riêng lẻ là bằng chứng mất ngẫu nhiên hóa.
-- **Lịch sử mua:** không có khách nào thiếu giao dịch trước communication trong biến tạo ở lần chạy này; biến `no_pre_purchase` hằng nên kiểm định cân bằng tương ứng không xác định.
-- **Chia mẫu đã khóa:** train 120.023, validation 40.008, test 40.008; tỷ lệ treatment và outcome gần như đồng nhất giữa ba phần.
-- **Dị biệt:** ATE theo nhóm tuổi/RFM và kiểm định tương tác HC1 chỉ mang tính thăm dò. Không dùng p-value nhóm con để chọn đặc trưng hoặc thiết kế.
+## 1. Đối chiếu các yêu cầu của Thầy
 
-## Hình
+| Yêu cầu | Kết quả hiện tại | Bằng chứng |
+|---|---|---|
+| Ghi nguồn X5, ngày tải, tệp gốc và kiểm tra toàn vẹn | Dùng gói tải từ ODS.ai; ghi ngày tải, số dòng và SHA-256 từng CSV | [`x5.md`](x5.md), `data/raw/x5/source_manifest.json` (cục bộ) |
+| Chỉ dùng khách có nhãn; tổng hợp giao dịch trước khi cộng tiền | Phân tích 200.039 khách trong `uplift_train`; gom theo hóa đơn rồi theo khách | `x5_quality.csv`; `features.py` |
+| Kiểm tra cân bằng, outcome/ATE, dị biệt thăm dò | Đã xuất SMD, kiểm định cân bằng, outcome/ATE và các bảng nhóm con | Các CSV được liệt kê ở Mục 8 |
+| Vẽ baseline control cùng ATE theo RFM | Đã vẽ hai bảng con monetary và frequency | `x5_rfm_baseline_ate.png` |
+| Kiểm tra rò rỉ thời gian của `first_redeem_date` | Khác biệt tỷ lệ sau cutoff có ý nghĩa; loại các trường `first_redeem` khỏi tập đặc trưng | `x5_first_redeem_audit.csv`; chi tiết ở Mục 6 |
+| Quyết định về age/gender | Giữ phân tích nhóm con ở mức thăm dò; quyết định so sánh fairness được ghi riêng, chưa xác nhận | [D-007](../decisions/D-007-sensitive-features-fairness.md) |
 
-![Cân bằng đặc trưng trước can thiệp](../../lab/reports/figures/x5_eda/x5_smd.png)
+## 2. Nguồn dữ liệu, mẫu và chất lượng
 
-![Outcome theo nhóm](../../lab/reports/figures/x5_eda/x5_outcomes.png)
+Nguồn là X5 Retail Group (2019), tải gói `retailhero-uplift.zip` từ [trang cuộc thi ODS.ai](https://ods.ai/competitions/x5-retailhero-uplift-modeling/data). Trang nguồn ghi gói dữ liệu 596 MB. Ngày tải được ghi trong data card là 02/12/2026; loader kiểm tra lại checksum ngày 07/12/2026.
 
-![ATE thăm dò theo nhóm con](../../lab/reports/figures/x5_eda/x5_subgroup_forest.png)
+| Tệp | Dòng dữ liệu | Vai trò |
+|---|---:|---|
+| `uplift_train.csv` | 200.039 | Nhãn `treatment_flg` và `target`; đây là mẫu phân tích |
+| `clients.csv` | 400.162 | Hồ sơ khách |
+| `purchases.csv` | 45.786.568 | Lịch sử giao dịch trước liên lạc |
 
-## Bảng đầu ra
+Loader xác nhận số dòng và SHA-256 từng tệp; các giá trị đầy đủ nằm ở [data card X5](x5.md). ODS.ai không nêu license dataset. Vì vậy không gán MIT cho dữ liệu; MIT trong repository chỉ áp dụng cho code. Dữ liệu không được phân phối lại hoặc commit lên GitHub.
 
-Các file nằm trong `lab/reports/tables/x5_eda/`: `x5_quality.csv`, `x5_group_distribution.csv`, `x5_smd.csv`, `x5_balance_tests.csv`, `x5_outcomes_by_group.csv`, `x5_ate.csv`, `x5_subgroup_ate.csv`, `x5_interaction_tests.csv`, `x5_split_summary.csv`.
+Trong 200.039 khách có nhãn, có 99.981 treatment (49,98%) và 100.058 control (50,02%). Không thiếu `client_id`; 0,464% hồ sơ bị gắn cờ tuổi ngoài khoảng 14–90. Lần chạy này không có khách nào thiếu lịch sử giao dịch trước liên lạc; vì vậy `no_pre_purchase` là hằng số và kiểm định của biến này không xác định.
 
-## Nguồn và giới hạn truy xuất
+## 3. Kiểm tra cân bằng trước can thiệp
 
-Lần thử lấy dữ liệu qua mirror scikit-uplift báo HTTP 403. EDA này chạy trên ba CSV RetailHero local (`uplift_train.csv`, `clients.csv`, `purchases.csv`) mà sinh viên tải được; dữ liệu khớp schema X5 mà pipeline yêu cầu. URL ổn định của bản CSV local cần được ghi nhận/xác nhận với giảng viên trước khi chốt trích dẫn provenance trong luận văn. Kết quả là chênh lệch thô trên thử nghiệm, chưa phải đánh giá hiệu quả mô hình hay chính sách nhắm mục tiêu.
+| Kiểm tra | Kết quả | Diễn giải |
+|---|---|---|
+| SMD lớn nhất theo trị tuyệt đối | 0,00823 (`tenure_days`) | Nhỏ hơn ngưỡng mô tả 0,10 |
+| Gender, Chi-square | p = 0,773 | Không phát hiện khác biệt phân phối |
+| Monetary, Kruskal–Wallis | p = 0,0345 | Khác biệt thống kê nhỏ; SMD của monetary chỉ 0,00632 |
+| Total units, Kruskal–Wallis | p = 0,0172 | Khác biệt thống kê nhỏ; SMD chỉ 0,00614 |
+
+Các kiểm định trên so sánh hai nhóm và cần được đọc cùng kích thước hiệu ứng. Một vài p-value dưới 0,05 không đồng nghĩa với mất cân bằng thực tiễn lớn; các SMD đều rất nhỏ. `no_pre_purchase` không có phương sai nên không dùng p-value của biến này để kết luận.
+
+![SMD các đặc trưng X5](../../lab/reports/figures/x5_eda/x5_smd.png)
+
+*Hình 1. Chênh lệch trung bình chuẩn hóa của các đặc trưng trước can thiệp.*
+
+## 4. Tỷ lệ kết quả và ATE tổng thể
+
+Outcome `target` ghi nhận khách có mua sau lần liên lạc. Tỷ lệ ở control là 60,328% (KTC 95%: 60,025–60,631%); ở treatment là 63,651% (63,353–63,949%). ATE thô treatment trừ control là **+3,323 điểm phần trăm** (KTC 95%: +2,898 đến +3,748 điểm phần trăm; p < 0,001).
+
+![Tỷ lệ mua theo nhóm X5](../../lab/reports/figures/x5_eda/x5_outcomes.png)
+
+*Hình 2. Tỷ lệ mua sau liên lạc theo nhóm, kèm KTC 95%.*
+
+Đây là hiệu ứng trung bình quan sát trong thử nghiệm X5, chưa phải hiệu quả của mô hình uplift hoặc chính sách nhắm mục tiêu. X5 không cung cấp riêng `visit` hay `spend`; `target` được dùng cho phân tích kết quả và là proxy khi xây dựng lợi nhuận, với chi phí/biên lợi nhuận giả định theo analysis plan.
+
+## 5. Baseline mua hàng và ATE theo RFM
+
+Bảng dưới đây lấy trực tiếp từ `x5_rfm_baseline_ate.csv`. “Baseline control” là tỷ lệ mua của nhóm đối chứng trong từng tứ phân vị; ATE là chênh lệch tỷ lệ treatment − control.
+
+| Đặc trưng | Tứ phân vị | Baseline control | ATE | KTC 95% ATE |
+|---|---|---:|---:|---:|
+| Monetary | Q1 | 37,22% | +5,23 điểm % | [+4,38; +6,09] |
+| Monetary | Q2 | 55,54% | +3,54 điểm % | [+2,67; +4,41] |
+| Monetary | Q3 | 68,47% | +2,92 điểm % | [+2,12; +3,73] |
+| Monetary | Q4 | 80,38% | +1,04 điểm % | [+0,35; +1,73] |
+| Frequency | Q1 | 31,75% | +4,34 điểm % | [+3,51; +5,17] |
+| Frequency | Q2 | 52,40% | +4,44 điểm % | [+3,57; +5,32] |
+| Frequency | Q3 | 70,39% | +2,58 điểm % | [+1,80; +3,37] |
+| Frequency | Q4 | 87,06% | +1,37 điểm % | [+0,79; +1,94] |
+
+![Baseline control và ATE theo RFM](../../lab/reports/figures/x5_eda/x5_rfm_baseline_ate.png)
+
+*Hình 3. Tỷ lệ mua nền của control và ATE theo tứ phân vị monetary/frequency.*
+
+Ở cả hai chiều, tỷ lệ mua nền tăng từ Q1 lên Q4, trong khi ATE giảm ở các nhóm cao. Tín hiệu này ủng hộ **giả thuyết thăm dò** rằng mô hình propensity có thể ưu tiên “sure things”; cần kiểm định bằng so sánh chính sách trên tập đánh giá đã khóa, không kết luận từ EDA.
+
+## 6. Dị biệt thăm dò và rủi ro thời gian
+
+### 6.1. Age/gender và công bằng
+
+ATE nhóm con khác nhau theo age và gender. Ví dụ, ATE ở nhóm 55–90 tuổi là +4,82 điểm phần trăm; hệ số tương tác của nhóm này so với nhóm tuổi tham chiếu là +3,43 điểm phần trăm (p < 0,001). Interaction với một mức gender cũng có p < 0,05. Đây là kết quả thăm dò nhiều phép kiểm định, không dùng làm quy tắc nhắm mục tiêu theo thuộc tính nhạy cảm.
+
+Theo góp ý của Thầy, D-007 đề xuất so sánh hai pipeline mô hình hóa - có và không có age/gender - rồi báo cáo chênh lệch lợi nhuận quan sát khi bỏ hai biến (“cái giá của công bằng”). Việc này thuộc giai đoạn mô hình, chưa được thực hiện; quyết định chính thức vẫn cần thống nhất với cam kết trong Research Brief.
+
+![ATE thăm dò theo nhóm con X5](../../lab/reports/figures/x5_eda/x5_subgroup_forest.png)
+
+*Hình 4. ATE theo nhóm con; kết quả mang tính khám phá, không dùng p-value để chọn biến.*
+
+### 6.2. Kiểm tra `first_redeem_date`
+
+Cutoff là thời điểm giao dịch cuối cùng trong `purchases`: **2019-03-18 23:40:03**. Tỷ lệ có `first_redeem_date` sau cutoff là 11,492% ở treatment và 11,104% ở control; chênh lệch **+0,389 điểm phần trăm** (KTC 95%: +0,111 đến +0,666; p = 0,0060).
+
+Theo quy tắc Thầy hướng dẫn, khác biệt có ý nghĩa cho thấy biến có thể chứa thông tin hậu can thiệp. Pipeline vì vậy **loại `first_redeem_date` và không tạo các biến phái sinh từ ngày này làm đặc trưng**. Bảng audit: [`x5_first_redeem_audit.csv`](../../lab/reports/tables/x5_eda/x5_first_redeem_audit.csv).
+
+## 7. Chia mẫu và quyết định phân tích
+
+| Phần | Số khách | Tỷ lệ treatment | Tỷ lệ outcome |
+|---|---:|---:|---:|
+| Train | 120.023 | 49,980% | 61,989% |
+| Validation | 40.008 | 49,983% | 61,988% |
+| Test | 40.008 | 49,980% | 61,990% |
+
+Chia 60/20/20 phân tầng theo `treatment` × `target`, seed 42. Chưa huấn luyện mô hình; tập test chưa được dùng để chọn mô hình.
+
+| Quyết định | Căn cứ EDA/feedback |
+|---|---|
+| X5 là dataset chính cho RQ1/RQ2 | Có lịch sử mua trước liên lạc, 200.039 khách có nhãn và mức đáp ứng dị biệt theo RFM |
+| Outcome phân tích là `target` | Bộ dữ liệu không tách visit/conversion/spend |
+| Không dùng `first_redeem_date` làm feature | Chênh lệch tỷ lệ hậu-cutoff có ý nghĩa thống kê |
+| Giữ giả thuyết propensity có thể chọn “sure things” | Baseline tăng cùng monetary/frequency trong khi ATE giảm; giả thuyết cần kiểm định trên test |
+| Age/gender fairness | D-007 đề xuất so sánh có/không có hai biến; không triển khai targeting theo age/gender ở EDA |
+
+## 8. Đầu ra và giới hạn
+
+Các bảng nằm ở `lab/reports/tables/x5_eda/`: quality, group distribution, SMD, balance tests, outcomes, ATE, RFM baseline/ATE, subgroup ATE, interaction tests, first-redeem audit và split summary. Hình nằm ở `lab/reports/figures/x5_eda/`.
+
+EDA này không đánh giá Qini/AUUC hay lợi nhuận của chính sách. Chi phí liên lạc, ưu đãi và biên lợi nhuận chưa quan sát từ bộ X5; các giá trị đó phải được xem là giả định trong phân tích độ nhạy. ODS.ai không công bố license dataset; không phân phối lại dữ liệu. Nguồn, ngày tải và checksum được ghi riêng trong [data card X5](x5.md).

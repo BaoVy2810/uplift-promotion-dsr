@@ -90,7 +90,7 @@ Dựa trên các bằng chứng định lượng thu được từ EDA, nghiên 
 * **Không gộp hai loại email:** Email hàng nam và hàng nữ tác động vào hai nhóm sản phẩm và tệp khách hàng khác nhau. Việc gộp chung sẽ làm mờ tín hiệu nhân quả và vi phạm tính đồng nhất của can thiệp.
 
 ### 3.2. Lựa chọn biến kết quả mục tiêu
-* **Biến mục tiêu huấn luyện uplift:** Chọn **`visit`** (tỷ lệ $14,7\%$, hơn $3.100$ sự kiện dương tính ở nhóm đối chứng). Lựa chọn này giúp mô hình đạt phương sai thấp nhất và tối ưu hóa năng lực xếp hạng (ranking metrics: Qini, AUUC).
+* **Biến mục tiêu huấn luyện uplift:** Chọn **`visit`** (tỷ lệ khoảng $14,7\%$; khoảng 2.262 lượt ở nhóm đối chứng gồm 21.306 khách và khoảng 9.394 lượt toàn mẫu theo bảng EDA). Lựa chọn này cung cấp nhãn dày hơn `conversion` cho so sánh phương pháp; không khẳng định rằng nó tự động tối ưu metric.
 * **Biến kết quả đánh giá lợi nhuận:** Sử dụng **`conversion`** và **`spend`** cho mô hình kinh tế $\Delta \Pi(i)$ và phân tích độ nhạy chi phí.
 
 ---
