@@ -25,3 +25,4 @@ dependencies:
       - econml==0.17.1
       - causalml==0.18.0
       - mlflow==3.18.0
+      - huggingface-hub>=0.24.0

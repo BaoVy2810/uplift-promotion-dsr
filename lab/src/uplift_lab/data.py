@@ -1,22 +1,65 @@
-"""
-Mô-đun quản lý, nạp và phân chia dữ liệu thử nghiệm ngẫu nhiên có đối chứng (RCT).
+"""Nạp, kiểm tra và phân chia dữ liệu thử nghiệm ngẫu nhiên có đối chứng.
 
-Hillstrom, X5 RetailHero và Criteo được lấy qua API dataset của scikit-uplift.
-Sau khi API cache nguồn, các tệp CSV được chuyển sang Parquet để phần xử lý
-lịch sử X5 dùng DuckDB/Polars. Lưu ý fetch_x5 của thư viện tự đọc purchases
-vào pandas trong lúc tải dữ liệu.
+X5 dùng CSV RetailHero đã tải từ ODS.ai; Criteo dùng bản chính thức trên
+Hugging Face. Nguồn được băm SHA-256 trước khi chuyển sang Parquet.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
+import json
+from datetime import datetime, timezone
 from typing import Dict, Optional, Sequence, Tuple
-from urllib.error import HTTPError, URLError
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from sklift.datasets import fetch_criteo, fetch_hillstrom, fetch_x5
+from sklift.datasets import fetch_hillstrom
+
+X5_EXPECTED_ROWS = {"clients.csv": 400_162, "purchases.csv": 45_786_568, "uplift_train.csv": 200_039}
+X5_SHA256 = {
+    "clients.csv": "0135e7a3dfb2174c0fff4033cc895c070794e3c19bf5a6b2a685f4acde32e7ba",
+    "purchases.csv": "a9e132e3dde95655a0074622bb93af0616b7c4f047e71c4ce7322e2fe6d262c1",
+    "uplift_train.csv": "ae3dc4c17e98426fa4233fa03421328d259b8720e56ad0380b260ca2edd19bd4",
+}
+CRITEO_REPO_ID = "criteo/criteo-uplift"
+CRITEO_FILENAME = "criteo-research-uplift-v2.1.csv.gz"
+CRITEO_EXPECTED_ROWS = 13_979_592
+
+
+def sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
+    """Tính SHA-256 theo luồng cho cả các tệp lớn."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _record_source(path: Path, dataset_dir: Path, expected_sha256: Optional[str] = None,
+                   revision: Optional[str] = None) -> str:
+    digest = sha256_file(path)
+    if expected_sha256 and digest.lower() != expected_sha256.lower():
+        raise ValueError(f"SHA-256 mismatch for {path.name}: {digest}")
+    manifest_path = dataset_dir / "source_manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    previous = manifest.get(path.name, {})
+    previous_sha256 = previous.get("sha256")
+    if previous_sha256 and previous_sha256.lower() != digest.lower():
+        raise ValueError(
+            f"{path.name} changed since it was first recorded: expected {previous_sha256}, "
+            f"found {digest}. Remove the local manifest only after verifying a new source version."
+        )
+    previous_revision = manifest.get(path.name, {}).get("revision")
+    manifest[path.name] = {
+        "sha256": digest,
+        "bytes": path.stat().st_size,
+        "revision": revision or previous_revision,
+        "recorded_at_utc": previous.get("recorded_at_utc") or datetime.now(timezone.utc).isoformat(),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    return digest
 
 
 def default_raw_dir() -> Path:
@@ -183,7 +226,7 @@ def stratified_sample(
 def ensure_x5_parquet(
     data_home: Optional[Path] = None,
     interim_home: Optional[Path] = None,
-    download_if_missing: bool = True,
+    download_if_missing: bool = False,
 ) -> Dict[str, Path]:
     """Tải X5 (train, clients, purchases) và chuyển sang Parquet.
 
@@ -195,36 +238,21 @@ def ensure_x5_parquet(
     raw.mkdir(parents=True, exist_ok=True)
     interim.mkdir(parents=True, exist_ok=True)
 
-    compressed_names = ("uplift_train.csv.gz", "clients.csv.gz", "purchases.csv.gz")
-    plain_names = tuple(name.removesuffix(".gz") for name in compressed_names)
-    source_pairs = zip(compressed_names, plain_names)
-    if not all((raw / gz_name).exists() or (raw / csv_name).exists() for gz_name, csv_name in source_pairs):
-        # fetch_x5 is the supported scikit-uplift dataset API. It caches the
-        # three source files under data_home/dest_subdir and validates hashes.
-        try:
-            fetch_x5(
-                data_home=str(raw.parent),
-                dest_subdir=raw.name,
-                download_if_missing=download_if_missing,
-            )
-        except (HTTPError, URLError, OSError) as exc:
-            raise RuntimeError(
-                "sklift.datasets.fetch_x5 could not load X5. Check the scikit-uplift "
-                "dataset mirror/network, then rerun the notebook. No EDA outputs were written."
-            ) from exc
-
     paths: Dict[str, Path] = {}
-    mapping = {
-        "uplift_train.csv.gz": "train.parquet",
-        "clients.csv.gz": "clients.parquet",
-        "purchases.csv.gz": "purchases.parquet",
-    }
-    for filename in compressed_names:
-        compressed = raw / filename
-        plain = raw / filename.removesuffix(".gz")
-        source = compressed if compressed.exists() else plain
+    mapping = {"uplift_train.csv": "train.parquet", "clients.csv": "clients.parquet",
+               "purchases.csv": "purchases.parquet"}
+    import polars as pl
+    for filename, expected_rows in X5_EXPECTED_ROWS.items():
+        source = raw / filename
         if not source.exists():
-            raise FileNotFoundError(f"X5 source file missing after fetch_x5: {source}")
+            raise FileNotFoundError(
+                f"Missing {source}. Extract the three CSV files from retailhero-uplift.zip "
+                "downloaded from ODS.ai."
+            )
+        _record_source(source, raw, expected_sha256=X5_SHA256[filename])
+        actual_rows = pl.scan_csv(str(source)).select(pl.len()).collect().item()
+        if actual_rows != expected_rows:
+            raise ValueError(f"{filename}: expected {expected_rows:,} rows, found {actual_rows:,}.")
         parquet_name = interim / mapping[filename]
         paths[parquet_name.stem] = csv_to_parquet(source, parquet_name)
     return paths
@@ -268,32 +296,79 @@ def ensure_criteo_parquet(
     raw.mkdir(parents=True, exist_ok=True)
     interim.mkdir(parents=True, exist_ok=True)
 
-    gz_path = raw / "criteo.csv.gz"
+    gz_path = raw / CRITEO_FILENAME
     plain_path = raw / "criteo.csv"
-    full_parquet = interim / "criteo_sklift.parquet"
+    full_parquet = interim / "criteo_huggingface_v2.1.parquet"
+    expected_columns = [f"f{i}" for i in range(12)] + ["treatment", "conversion", "visit", "exposure"]
+    revision = None
+    expected_sha256 = None
+    source = gz_path if gz_path.exists() else plain_path
+    if source.exists():
+        _record_source(source, raw)
     if not full_parquet.exists():
         if not gz_path.exists() and not plain_path.exists():
             if not download_if_missing:
                 raise FileNotFoundError(
-                    f"Criteo data missing: {gz_path}. Load it with sklift.datasets.fetch_criteo."
+                    f"Criteo data missing: {gz_path}. Install huggingface-hub in the active "
+                    "Jupyter kernel environment, restart the kernel, and rerun."
                 )
             try:
-                # The package API downloads and validates its bundled Criteo copy.
-                # It returns a Bunch, while the cached CSV is streamed to Parquet below.
-                fetch_criteo(
-                    target_col="all",
-                    treatment_col="all",
-                    data_home=str(raw.parent),
-                    dest_subdir=raw.name,
-                    download_if_missing=True,
-                )
-            except (HTTPError, URLError, OSError) as exc:
-                raise RuntimeError(
-                    "sklift.datasets.fetch_criteo could not load Criteo. Check the "
-                    "scikit-uplift dataset mirror/network, then rerun the notebook. "
-                    "No EDA outputs were written."
+                from huggingface_hub import HfApi, hf_hub_download
+            except ModuleNotFoundError as exc:
+                if exc.name != "huggingface_hub":
+                    raise
+                raise ModuleNotFoundError(
+                    "The active Python environment does not have huggingface-hub installed. "
+                    "From the repository root, run `conda env update -f environment.yml` "
+                    "or activate uplift-promotion-dsr and run "
+                    "`python -m pip install 'huggingface-hub>=0.24.0'`. Then restart the "
+                    "Jupyter kernel and rerun this cell."
                 ) from exc
-        csv_to_parquet(gz_path if gz_path.exists() else plain_path, full_parquet)
+            try:
+                info = HfApi().dataset_info(CRITEO_REPO_ID, files_metadata=True)
+                revision = info.sha
+                remote_file = next(item for item in info.siblings if item.rfilename == CRITEO_FILENAME)
+                if remote_file.lfs is not None:
+                    expected_sha256 = remote_file.lfs.sha256
+                hf_hub_download(
+                    repo_id=CRITEO_REPO_ID,
+                    repo_type="dataset",
+                    filename=CRITEO_FILENAME,
+                    revision=revision,
+                    local_dir=str(raw),
+                )
+            except Exception as exc:
+                raise RuntimeError(
+                    "Could not download Criteo from the official Hugging Face dataset "
+                    f"(repo={CRITEO_REPO_ID}, file={CRITEO_FILENAME}, revision={revision!r}). "
+                    f"Underlying error: {type(exc).__name__}: {exc}. "
+                    "Check Hugging Face connectivity, repository access, and the "
+                    "huggingface_hub version."
+                ) from exc
+        source = gz_path if gz_path.exists() else plain_path
+        if not source.exists():
+            raise FileNotFoundError(f"Hugging Face download completed without creating {gz_path}.")
+        _record_source(source, raw, expected_sha256=expected_sha256, revision=revision)
+        csv_to_parquet(source, full_parquet)
+        import polars as pl
+        actual_rows = pl.scan_parquet(str(full_parquet)).select(pl.len()).collect().item()
+        if actual_rows != CRITEO_EXPECTED_ROWS:
+            full_parquet.unlink(missing_ok=True)
+            raise ValueError(
+                f"Criteo v2.1 expected {CRITEO_EXPECTED_ROWS:,} rows, found {actual_rows:,}."
+            )
+    else:
+        import polars as pl
+        actual_rows = pl.scan_parquet(str(full_parquet)).select(pl.len()).collect().item()
+        if actual_rows != CRITEO_EXPECTED_ROWS:
+            raise ValueError(
+                f"Criteo v2.1 expected {CRITEO_EXPECTED_ROWS:,} rows, found {actual_rows:,}."
+            )
+    import polars as pl
+    actual_columns = pl.scan_parquet(str(full_parquet)).collect_schema().names()
+    if actual_columns != expected_columns:
+        full_parquet.unlink(missing_ok=True)
+        raise ValueError(f"Unexpected Criteo columns: {actual_columns}")
 
     if not percent10:
         return full_parquet

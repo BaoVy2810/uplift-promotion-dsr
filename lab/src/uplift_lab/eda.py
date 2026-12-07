@@ -138,6 +138,45 @@ def plot_outcome_rates(
     return path
 
 
+def plot_rfm_baseline_and_ate(summary: pd.DataFrame, path: Path) -> Path:
+    """Show control purchase rate and experimental ATE by monetary/frequency quartile."""
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+    for ax, (variable, title) in zip(
+        axes,
+        (("monetary", "Chi tiêu (monetary)"), ("frequency", "Tần suất mua (frequency)")),
+    ):
+        part = summary.loc[summary["variable"] == variable].copy()
+        part["quartile"] = pd.Categorical(
+            part["quartile"], categories=["Q1", "Q2", "Q3", "Q4"], ordered=True
+        )
+        part = part.sort_values("quartile")
+        x = np.arange(len(part))
+        bars = ax.bar(x, part["control_rate"], width=0.55, color="#7f7f7f", label="Tỷ lệ mua đối chứng")
+        ate_ax = ax.twinx()
+        points = ate_ax.errorbar(
+            x,
+            part["ate"],
+            yerr=[part["ate"] - part["ci_low"], part["ci_high"] - part["ate"]],
+            fmt="o",
+            capsize=4,
+            color="#2c7fb8",
+            label="ATE (treatment − control), KTC 95%",
+        )
+        ate_ax.axhline(0, color="black", linewidth=0.8)
+        ax.set_xticks(x)
+        ax.set_xticklabels(part["quartile"])
+        ax.set_title(title)
+        ax.set_ylabel("Tỷ lệ mua nhóm đối chứng")
+        ate_ax.set_ylabel("ATE")
+        ax.legend([bars, points], [bars.get_label(), points.get_label()], fontsize=8, loc="upper left")
+    fig.suptitle("X5: tỷ lệ mua nền và ATE theo tứ phân vị RFM")
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def plot_forest(sub_df: pd.DataFrame, path: Path, title: str, overall_ate: Optional[float] = None) -> Path:
     plot_df = sub_df.reset_index(drop=True)
     fig, ax = plt.subplots(figsize=(9, max(4, 0.4 * len(plot_df) + 1)))

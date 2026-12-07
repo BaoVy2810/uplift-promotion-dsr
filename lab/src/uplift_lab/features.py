@@ -14,6 +14,7 @@ from typing import Optional
 import pandas as pd
 
 from uplift_lab.data import ensure_x5_parquet, load_x5_labeled_clients
+from uplift_lab.evaluate import calculate_ate
 
 
 X5_AGE_MIN = 14
@@ -102,7 +103,33 @@ def prepare_x5_client_profile(clients: pd.DataFrame) -> pd.DataFrame:
     if "first_issue_date" in out.columns:
         out["first_issue_date"] = pd.to_datetime(out["first_issue_date"], errors="coerce")
     if "first_redeem_date" in out.columns:
-        out["has_redeem"] = out["first_redeem_date"].notna().astype(int)
+        out["first_redeem_date"] = pd.to_datetime(out["first_redeem_date"], errors="coerce")
+    return out
+
+
+def add_pre_cutoff_redeem_features(
+    profile: pd.DataFrame, cutoff: pd.Timestamp, alpha: float = 0.05
+) -> pd.DataFrame:
+    """Audit post-cutoff redeem dates; expose cutoff-safe features only if balanced."""
+    out = profile.copy()
+    if "first_redeem_date" not in out.columns:
+        return out
+
+    redeem_date = pd.to_datetime(out["first_redeem_date"], errors="coerce")
+    out["first_redeem_after_cutoff"] = (redeem_date.notna() & (redeem_date > cutoff)).astype(int)
+    treated = out["treatment"].astype(int) == 1
+    control = out["treatment"].astype(int) == 0
+    result = calculate_ate(
+        out.loc[treated, "first_redeem_after_cutoff"],
+        out.loc[control, "first_redeem_after_cutoff"],
+    )
+    out["first_redeem_cutoff_ts"] = pd.Timestamp(cutoff)
+    if result["p_value"] >= alpha:
+        valid_pre = redeem_date.notna() & (redeem_date <= cutoff)
+        out["has_redeem_pre_cutoff"] = valid_pre.astype(int)
+        out["days_since_first_redeem_at_cutoff"] = (
+            (pd.Timestamp(cutoff) - redeem_date).dt.days.where(valid_pre, 0).astype(int)
+        )
     return out
 
 
@@ -151,6 +178,8 @@ def build_x5_analysis_frame(
     )
     profile = prepare_x5_client_profile(labeled)
     history = aggregate_x5_purchase_history(paths["purchases"])
+    cutoff = pd.to_datetime(history["last_purchase_ts"], errors="coerce").max()
+    profile = add_pre_cutoff_redeem_features(profile, cutoff)
     df = profile.merge(history, on="client_id", how="left")
     for col in ["frequency", "monetary", "avg_basket", "total_units", "n_active_days", "recency_days"]:
         if col in df.columns:
@@ -173,6 +202,8 @@ def x5_numeric_features() -> list[str]:
         "tenure_days",
         "recency_days",
         "no_pre_purchase",
+        "has_redeem_pre_cutoff",
+        "days_since_first_redeem_at_cutoff",
     ]
 
 
