@@ -14,7 +14,7 @@
 - MIT trong file `LICENSE` của repository chỉ áp dụng cho code gốc của repository, không thay thế hoặc mở rộng license dữ liệu Criteo.
 
 ## 2. Cách tải
-- Loader dùng `huggingface_hub` để tải revision được ghim, lưu SHA-256, dung lượng, revision và thời điểm ghi nhận vào `data/raw/criteo/source_manifest.json` (manifest local, không commit).
+- Loader dùng `huggingface_hub` để tải revision được ghim, lưu SHA-256, dung lượng, revision và thời điểm ghi nhận vào `data/raw/criteo/source_manifest.json` (manifest local, không commit). Khi nạp, loader đối chiếu CSV.GZ với SHA-256 chuẩn bên dưới kể cả khi Parquet đã được cache; nếu chỉ còn Parquet, loader yêu cầu manifest có checksum nguồn khớp.
 - Loader tải revision được ghim, ghi manifest ngày 07/12/2026, SHA-256 `2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc`, dung lượng 311.422.618 byte; xác nhận 13.979.592 dòng và 16 cột. Các phép tổng hợp tỷ lệ nhóm, outcome, ATE và SMD chạy trên full Parquet bằng DuckDB. Kiểm định nhanh và dị biệt theo tứ phân vị dùng mẫu phân tầng 10% theo `treatment` × `visit`.
 - Cache cục bộ tại `data/raw/criteo/`, Parquet tại `data/interim/criteo/`. **Không commit dữ liệu.** EDA đã chạy; xem [`criteo_eda_summary.md`](criteo_eda_summary.md) và CSV trong `lab/reports/tables/criteo_eda/`.
 

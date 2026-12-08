@@ -26,6 +26,8 @@ X5_SHA256 = {
 CRITEO_REPO_ID = "criteo/criteo-uplift"
 CRITEO_FILENAME = "criteo-research-uplift-v2.1.csv.gz"
 CRITEO_EXPECTED_ROWS = 13_979_592
+# SHA-256 of the official v2.1 CSV.GZ recorded in docs/data-cards/criteo.md.
+CRITEO_SHA256 = "2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc"
 
 
 def sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
@@ -60,6 +62,27 @@ def _record_source(path: Path, dataset_dir: Path, expected_sha256: Optional[str]
     }
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     return digest
+
+
+def _verify_manifest_sha256(dataset_dir: Path, filename: str, expected_sha256: str) -> None:
+    """Xác minh checksum nguồn đã ghi khi chỉ còn bản Parquet cache cục bộ."""
+    manifest_path = dataset_dir / "source_manifest.json"
+    if not manifest_path.exists():
+        raise FileNotFoundError(
+            f"Cannot verify cached data: {manifest_path} is missing. Keep the official "
+            "source file available or download it again to verify its SHA-256."
+        )
+    manifest = json.loads(manifest_path.read_text())
+    recorded_sha256 = manifest.get(filename, {}).get("sha256")
+    if not recorded_sha256:
+        raise ValueError(
+            f"Cannot verify cached data: {filename} has no SHA-256 in {manifest_path}."
+        )
+    if recorded_sha256.lower() != expected_sha256.lower():
+        raise ValueError(
+            f"Recorded SHA-256 mismatch for {filename}: expected {expected_sha256}, "
+            f"found {recorded_sha256}."
+        )
 
 
 def default_raw_dir() -> Path:
@@ -297,16 +320,17 @@ def ensure_criteo_parquet(
     interim.mkdir(parents=True, exist_ok=True)
 
     gz_path = raw / CRITEO_FILENAME
-    plain_path = raw / "criteo.csv"
     full_parquet = interim / "criteo_huggingface_v2.1.parquet"
     expected_columns = [f"f{i}" for i in range(12)] + ["treatment", "conversion", "visit", "exposure"]
     revision = None
-    expected_sha256 = None
-    source = gz_path if gz_path.exists() else plain_path
+    source = gz_path
     if source.exists():
-        _record_source(source, raw)
+        # Always verify the official compressed source, even if Parquet is cached.
+        _record_source(source, raw, expected_sha256=CRITEO_SHA256)
+    elif full_parquet.exists():
+        _verify_manifest_sha256(raw, CRITEO_FILENAME, CRITEO_SHA256)
     if not full_parquet.exists():
-        if not gz_path.exists() and not plain_path.exists():
+        if not gz_path.exists():
             if not download_if_missing:
                 raise FileNotFoundError(
                     f"Criteo data missing: {gz_path}. Install huggingface-hub in the active "
@@ -329,7 +353,12 @@ def ensure_criteo_parquet(
                 revision = info.sha
                 remote_file = next(item for item in info.siblings if item.rfilename == CRITEO_FILENAME)
                 if remote_file.lfs is not None:
-                    expected_sha256 = remote_file.lfs.sha256
+                    hub_sha256 = remote_file.lfs.sha256
+                    if hub_sha256.lower() != CRITEO_SHA256:
+                        raise ValueError(
+                            "The official Hugging Face file checksum differs from the "
+                            f"pinned data-card checksum: expected {CRITEO_SHA256}, found {hub_sha256}."
+                        )
                 hf_hub_download(
                     repo_id=CRITEO_REPO_ID,
                     repo_type="dataset",
@@ -345,10 +374,10 @@ def ensure_criteo_parquet(
                     "Check Hugging Face connectivity, repository access, and the "
                     "huggingface_hub version."
                 ) from exc
-        source = gz_path if gz_path.exists() else plain_path
+        source = gz_path
         if not source.exists():
             raise FileNotFoundError(f"Hugging Face download completed without creating {gz_path}.")
-        _record_source(source, raw, expected_sha256=expected_sha256, revision=revision)
+        _record_source(source, raw, expected_sha256=CRITEO_SHA256, revision=revision)
         csv_to_parquet(source, full_parquet)
         import polars as pl
         actual_rows = pl.scan_parquet(str(full_parquet)).select(pl.len()).collect().item()
