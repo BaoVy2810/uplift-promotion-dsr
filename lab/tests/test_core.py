@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from uplift_lab.data import normalize_group_name, split_data_stratified, stratified_sample
+from uplift_lab.eda import assign_value_quantile_bins, add_quantile_bins
 from uplift_lab.features import add_x5_feature_bins, aggregate_x5_purchase_history, prepare_x5_client_profile
 from uplift_lab.evaluate import (
     calculate_mean_and_ci,
@@ -162,3 +163,27 @@ def test_x5_age_invalid_flag_and_bins():
     binned = add_x5_feature_bins(frame)
     assert "age_band" in binned.columns
     assert binned["rfm_monetary_band"].nunique() == 4
+
+
+def test_value_quantile_bins_keeps_ties_together_and_isolates_dominant():
+    # Ordered by treatment (all 1s first, then 0s), with 80% tied at value 4.68.
+    # Rank-first binning would split ties across treatment/control blocks;
+    # value-based binning must keep all equal values in the exact same group.
+    df = pd.DataFrame(
+        {
+            "f3": [1.0] * 10 + [4.68] * 75 + [1.5] * 10 + [4.68] * 5,
+            "treatment": [1] * 85 + [0] * 15,
+        }
+    )
+    binned = add_quantile_bins(df, ["f3"], q=4, dominant_share=0.25)
+    # Only 2 groups: non-dominant < 4.68 (Q1) and dominant == 4.68 (Q2)
+    assert binned["f3_band"].nunique() == 2
+    assert (binned.loc[df["f3"] == 4.68, "f3_band"].nunique()) == 1
+    assert (binned.loc[df["f3"] < 4.68, "f3_band"].nunique()) == 1
+
+    # Equal integer frequencies on X5 must also stay in the same group
+    freq_bins = assign_value_quantile_bins(
+        pd.Series([1, 1, 1, 2, 2, 3, 4, 5]), q=4, dominant_share=0.25
+    )
+    assert freq_bins.iloc[0] == freq_bins.iloc[1] == freq_bins.iloc[2]
+    assert freq_bins.iloc[3] == freq_bins.iloc[4]

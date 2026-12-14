@@ -30,6 +30,7 @@ from uplift_lab.eda import (
     plot_smd_bars,
     prepare_report_dirs,
     save_table,
+    summarize_feature_ties,
 )
 from uplift_lab.evaluate import calculate_ate, calculate_subgroup_ate, check_randomization_balance
 from uplift_lab.evaluate import test_treatment_interaction
@@ -480,12 +481,18 @@ def run_criteo_eda(
     ate = full_summary["ate"]
     save_table(ate, tab_dir / "criteo_ate.csv")
 
+    ties = summarize_feature_ties(df, feat_cols[:4])
+    ties["analysis_scope"] = sample_scope
+    save_table(ties, tab_dir / "criteo_feature_ties.csv")
+
     binned = add_quantile_bins(df, feat_cols[:4], q=4)
     sub, inter = heterogeneity_bundle(
         binned,
         subgroup_cols=[f"{c}_band" for c in feat_cols[:4]],
         outcome_col="visit",
     )
+    if not sub.empty:
+        sub["control_share"] = sub["n_control"] / (sub["n_treatment"] + sub["n_control"])
     sub["analysis_scope"] = sample_scope
     inter["analysis_scope"] = sample_scope
     save_table(sub, tab_dir / "criteo_subgroup_ate.csv")

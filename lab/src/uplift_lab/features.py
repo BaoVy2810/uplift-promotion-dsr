@@ -14,6 +14,7 @@ from typing import Optional
 import pandas as pd
 
 from uplift_lab.data import ensure_x5_parquet, load_x5_labeled_clients
+from uplift_lab.eda import assign_value_quantile_bins
 from uplift_lab.evaluate import calculate_ate
 
 
@@ -134,29 +135,17 @@ def add_pre_cutoff_redeem_features(
 
 
 def add_x5_feature_bins(df: pd.DataFrame) -> pd.DataFrame:
-    """Tạo biến phân nhóm cho kiểm tra dị biệt hiệu ứng (thăm dò, không dùng để chọn biến)."""
+    """Tạo biến phân nhóm theo giá trị (thăm dò, không dùng để chọn biến)."""
     out = df.copy()
     out["age_band"] = pd.cut(
         out["age_clean"],
         bins=[0, 24, 34, 44, 54, 90],
         labels=["14-24", "25-34", "35-44", "45-54", "55-90"],
     ).astype("string").fillna("unknown")
-    out["rfm_monetary_band"] = pd.qcut(
-        out["monetary"].rank(method="first"),
-        q=4,
-        labels=["Q1", "Q2", "Q3", "Q4"],
-    ).astype(str)
-    out["rfm_frequency_band"] = pd.qcut(
-        out["frequency"].rank(method="first"),
-        q=4,
-        labels=["Q1", "Q2", "Q3", "Q4"],
-    ).astype(str)
+    out["rfm_monetary_band"] = assign_value_quantile_bins(out["monetary"], q=4)
+    out["rfm_frequency_band"] = assign_value_quantile_bins(out["frequency"], q=4)
     recency = out["recency_days"].fillna(out["recency_days"].median())
-    out["rfm_recency_band"] = pd.qcut(
-        recency.rank(method="first"),
-        q=4,
-        labels=["Q1", "Q2", "Q3", "Q4"],
-    ).astype(str)
+    out["rfm_recency_band"] = assign_value_quantile_bins(recency, q=4)
     return out
 
 

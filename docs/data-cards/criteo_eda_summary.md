@@ -1,10 +1,10 @@
 # Báo cáo khám phá sơ bộ bộ dữ liệu Criteo Uplift
 
-**Ngày tải và chạy EDA:** 07/12/2026
+**Ngày tải và chạy EDA:** 07/12/2026 (cập nhật chia nhóm dị biệt theo giá trị ngày 14/12/2026)
 
-**Trạng thái:** Đã tải và xác minh Criteo v2.1; EDA hoàn tất; chưa huấn luyện mô hình uplift.
+**Trạng thái:** Đã tải và xác minh Criteo v2.1; EDA cập nhật hoàn tất theo G-10.12.26 Mục 4.2; chưa huấn luyện mô hình uplift.
 
-**Căn cứ feedback:** G-24.11.26 Mục 3.3; G-26.11.26 Mục 4.3; G-02.12.26 Mục 2.1; D-006.
+**Căn cứ feedback:** G-24.11.26 Mục 3.3; G-26.11.26 Mục 4.3; G-02.12.26 Mục 2.1; G-10.12.26 Mục 4.2; D-006.
 
 **Notebook:** [`03_criteo_eda.ipynb`](../../lab/notebooks/03_criteo_eda.ipynb) · **Data card:** [`criteo.md`](criteo.md)
 
@@ -77,15 +77,23 @@ Cả hai ATE đều có p < 0,001 theo ước lượng sai số chuẩn Neyman. 
 
 *Hình 3. Tỷ lệ conversion và KTC 95% theo nhóm, tổng hợp từ full dataset.*
 
-## 6. Dị biệt thăm dò theo f0–f3
+## 6. Dị biệt thăm dò theo giá trị f0–f3
 
-Các bảng nhóm con và tương tác HC1 dùng sample 10%; mỗi biến được chia tứ phân vị trong sample. Các biến f0–f11 bị ẩn danh, nên không gán ý nghĩa hành vi/marketing và không dùng SHAP để diễn giải.
+Các bảng nhóm con và tương tác HC1 dùng sample 10%. Các biến `f0`–`f11` bị ẩn danh, nên không gán ý nghĩa hành vi/marketing và không dùng SHAP để diễn giải.
 
-Một số nhóm không có đủ overlap để ước lượng đáng tin cậy: f1 Q1 và f2 Q1 không có control trong sample; f3 Q2 chỉ có **14** control và KTC 95% ATE rất rộng (−19,77 đến +8,23 điểm %). Các ô đó không hỗ trợ kết luận về dị biệt. Những hệ số/p-value khác cũng là phân tích khám phá nhiều phép so sánh, không dùng để chọn biến hoặc đưa ra chính sách nhắm mục tiêu.
+**Sửa lỗi chia nhóm (G-10.12.26 Mục 4.2):** Kiểm tra trên sample cho thấy các biến có tỷ lệ trùng giá trị rất cao (`f1` có 33 giá trị phân biệt, giá trị phổ biến nhất chiếm **98,76%**; `f3` có 395 giá trị phân biệt, giá trị phổ biến nhất chiếm **81,84%**; `f2` chiếm **52,23%**; `f0` chiếm **26,50%**) trong khi thứ tự dòng gắn với khối `treatment`. Vì vậy, bảng này bỏ cách chia `rank(method="first")` và chuyển sang chia nhóm theo **giá trị thực** trên dữ liệu gộp (giá trị bằng nhau luôn cùng nhóm; giá trị chiếm $>25\%$ số dòng tách thành một nhóm riêng và chấp nhận ít hơn 4 nhóm).
 
-![ATE visit theo tứ phân vị f0–f3](../../lab/reports/figures/criteo_eda/criteo_subgroup_forest.png)
+Kết quả kiểm tra nhanh cho thấy mọi nhóm con đều duy trì tỷ lệ đối chứng quanh mức thiết kế 15% (từ **12,25%** đến **15,46%**), không còn hiện tượng thiếu overlap giả:
+- `f0` (4 nhóm Q1–Q4): ATE `visit` cao nhất ở Q2 (**+3,54 điểm %**), các nhóm còn lại từ +0,08 đến +0,21 điểm %.
+- `f1` (2 nhóm Q1–Q2): Q1 (`= 10,06`, 98,76% mẫu) đạt ATE +0,88 điểm %; Q2 (`> 10,06`, 1,24% mẫu, 2.125 control) đạt **+10,14 điểm %**.
+- `f2` (3 nhóm Q1–Q3): Q1 (`= 8,21`, 52,23% mẫu) đạt +0,05 điểm %; Q2 đạt **+3,34 điểm %**; Q3 đạt +0,49 điểm %.
+- `f3` (2 nhóm Q1–Q2): Q1 (`< 4,68`, 18,16% mẫu, 35.490 control) đạt **+4,39 điểm %**; Q2 (`= 4,68`, 81,84% mẫu) đạt +0,17 điểm %.
 
-*Hình 4. ATE visit theo tứ phân vị đặc trưng ẩn danh; sample 10%, kết quả thăm dò.*
+Các hệ số/p-value trên là phân tích khám phá nhiều phép so sánh, không dùng để chọn biến hoặc đưa ra chính sách nhắm mục tiêu.
+
+![ATE visit theo giá trị đặc trưng f0–f3](../../lab/reports/figures/criteo_eda/criteo_subgroup_forest.png)
+
+*Hình 4. ATE visit theo nhóm giá trị đặc trưng ẩn danh (chia theo giá trị thực, cô lập giá trị >25%); sample 10%, kết quả thăm dò.*
 
 ## 7. Hệ quả cho thiết kế nghiên cứu
 
@@ -110,7 +118,7 @@ Tóm tắt chia 60/20/20 dưới đây áp dụng cho sample EDA 10%, không ph�
 | Validation | 279.592 | 85,000% | 4,699% |
 | Test | 279.593 | 85,000% | 4,699% |
 
-CSV nằm trong `lab/reports/tables/criteo_eda/`: `criteo_quality.csv`, `criteo_group_distribution.csv`, `criteo_smd.csv`, `criteo_balance_tests.csv`, `criteo_outcomes_by_group.csv`, `criteo_ate.csv`, `criteo_subgroup_ate.csv`, `criteo_interaction_tests.csv`, `criteo_split_summary.csv`. Mỗi bảng có `analysis_scope` để phân biệt `full_dataset` và `stratified_10pct_sample`.
+CSV nằm trong `lab/reports/tables/criteo_eda/`: `criteo_quality.csv`, `criteo_group_distribution.csv`, `criteo_smd.csv`, `criteo_balance_tests.csv`, `criteo_outcomes_by_group.csv`, `criteo_ate.csv`, `criteo_feature_ties.csv`, `criteo_subgroup_ate.csv`, `criteo_interaction_tests.csv`, `criteo_split_summary.csv`. Mỗi bảng có `analysis_scope` để phân biệt `full_dataset` và `stratified_10pct_sample`.
 
 ## 9. Giới hạn
 

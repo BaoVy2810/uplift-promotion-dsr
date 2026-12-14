@@ -139,8 +139,20 @@ def plot_outcome_rates(
 
 
 def plot_rfm_baseline_and_ate(summary: pd.DataFrame, path: Path) -> Path:
-    """Show control purchase rate and experimental ATE by monetary/frequency quartile."""
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+    """Show control purchase rate and experimental ATE (percentage points) by RFM quartile."""
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.8))
+
+    # Shared axis limits so monetary and frequency panels are directly comparable.
+    ate_pp_low = float((summary["ci_low"] * 100.0).min())
+    ate_pp_high = float((summary["ci_high"] * 100.0).max())
+    ate_span = max(0.5, ate_pp_high - ate_pp_low)
+    ate_ylim = (min(0.0, ate_pp_low - 0.12 * ate_span), ate_pp_high + 0.15 * ate_span)
+
+    ctrl_max = float(summary["control_rate"].max())
+    ctrl_ylim = (0.0, min(1.0, max(0.1, ctrl_max * 1.12)))
+
+    legend_handles = None
+    legend_labels = None
     for ax, (variable, title) in zip(
         axes,
         (("monetary", "Chi tiêu (monetary)"), ("frequency", "Tần suất mua (frequency)")),
@@ -152,25 +164,44 @@ def plot_rfm_baseline_and_ate(summary: pd.DataFrame, path: Path) -> Path:
         part = part.sort_values("quartile")
         x = np.arange(len(part))
         bars = ax.bar(x, part["control_rate"], width=0.55, color="#7f7f7f", label="Tỷ lệ mua đối chứng")
+        ax.set_ylim(ctrl_ylim)
+
         ate_ax = ax.twinx()
+        ate_pp = part["ate"] * 100.0
+        err_low = (part["ate"] - part["ci_low"]) * 100.0
+        err_high = (part["ci_high"] - part["ate"]) * 100.0
         points = ate_ax.errorbar(
             x,
-            part["ate"],
-            yerr=[part["ate"] - part["ci_low"], part["ci_high"] - part["ate"]],
+            ate_pp,
+            yerr=[err_low, err_high],
             fmt="o",
             capsize=4,
             color="#2c7fb8",
-            label="ATE (treatment − control), KTC 95%",
+            label="ATE (treatment − control, điểm %), KTC 95%",
         )
-        ate_ax.axhline(0, color="black", linewidth=0.8)
+        ate_ax.axhline(0.0, color="black", linewidth=0.8)
+        ate_ax.set_ylim(ate_ylim)
         ax.set_xticks(x)
         ax.set_xticklabels(part["quartile"])
         ax.set_title(title)
         ax.set_ylabel("Tỷ lệ mua nhóm đối chứng")
-        ate_ax.set_ylabel("ATE")
-        ax.legend([bars, points], [bars.get_label(), points.get_label()], fontsize=8, loc="upper left")
-    fig.suptitle("X5: tỷ lệ mua nền và ATE theo tứ phân vị RFM")
-    fig.tight_layout()
+        ate_ax.set_ylabel("ATE (điểm %)")
+        if legend_handles is None:
+            legend_handles = [bars, points]
+            legend_labels = [bars.get_label(), points.get_label()]
+
+    fig.suptitle("X5: tỷ lệ mua nền và ATE theo tứ phân vị RFM", y=0.98)
+    if legend_handles is not None:
+        fig.legend(
+            legend_handles,
+            legend_labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.92),
+            ncol=2,
+            frameon=False,
+            fontsize=9,
+        )
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.84))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -208,16 +239,113 @@ def plot_forest(sub_df: pd.DataFrame, path: Path, title: str, overall_ate: Optio
     return path
 
 
-def add_quantile_bins(df: pd.DataFrame, cols: Iterable[str], q: int = 4) -> pd.DataFrame:
+def assign_value_quantile_bins(
+    series: pd.Series,
+    q: int = 4,
+    dominant_share: float = 0.25,
+) -> pd.Series:
+    """Chia nhóm theo giá trị trên dữ liệu gộp (giá trị bằng nhau luôn cùng nhóm).
+
+    Nếu một giá trị chiếm hơn `dominant_share` (mặc định 25%) số dòng hợp lệ, giá trị đó
+    được tách thành một nhóm riêng và phần còn lại chia theo phân vị, chấp nhận ít hơn `q` nhóm.
+    """
+    valid = pd.to_numeric(series, errors="coerce").dropna()
+    out = pd.Series("unknown", index=series.index, dtype="object")
+    if valid.empty:
+        return out.astype(str)
+
+    vc = valid.value_counts(normalize=True)
+    dom_vals = sorted(vc[vc > dominant_share].index.tolist())
+
+    if not dom_vals:
+        cats = pd.qcut(valid, q=q, duplicates="drop")
+        codes = cats.cat.codes
+        labels = {code: f"Q{code + 1}" for code in sorted(codes.unique()) if code >= 0}
+        out.loc[valid.index] = codes.map(labels).astype(str)
+        return out.astype(str)
+
+    segments = []
+    prev = -np.inf
+    for dv in dom_vals:
+        mask = valid < dv if prev == -np.inf else (valid > prev) & (valid < dv)
+        if mask.any():
+            segments.append(("range", mask))
+        segments.append(("exact", valid == dv))
+        prev = dv
+    tail_mask = valid > prev
+    if tail_mask.any():
+        segments.append(("range", tail_mask))
+
+    group_idx = 1
+    n_total = len(valid)
+    for kind, mask in segments:
+        if kind == "exact":
+            out.loc[valid.index[mask]] = f"Q{group_idx}"
+            group_idx += 1
+        else:
+            seg = valid.loc[mask]
+            share = len(seg) / n_total
+            k_seg = max(1, min(q, int(round(q * share))))
+            if k_seg == 1 or seg.nunique() == 1:
+                out.loc[seg.index] = f"Q{group_idx}"
+                group_idx += 1
+            else:
+                cats = pd.qcut(seg, q=k_seg, duplicates="drop")
+                codes = cats.cat.codes
+                for c in sorted(codes.unique()):
+                    if c >= 0:
+                        out.loc[seg.index[codes == c]] = f"Q{group_idx}"
+                        group_idx += 1
+    return out.astype(str)
+
+
+def add_quantile_bins(
+    df: pd.DataFrame,
+    cols: Iterable[str],
+    q: int = 4,
+    dominant_share: float = 0.25,
+) -> pd.DataFrame:
+    """Thêm các cột `<col>_band` chia theo giá trị trên dữ liệu gộp."""
     out = df.copy()
     for col in cols:
-        out[f"{col}_band"] = pd.qcut(
-            out[col].rank(method="first"),
-            q=q,
-            labels=[f"Q{i}" for i in range(1, q + 1)],
-            duplicates="drop",
-        ).astype(str)
+        out[f"{col}_band"] = assign_value_quantile_bins(
+            out[col], q=q, dominant_share=dominant_share
+        )
     return out
+
+
+def summarize_feature_ties(
+    df: pd.DataFrame,
+    feature_cols: Sequence[str],
+    treatment_col: str = "treatment",
+) -> pd.DataFrame:
+    """Thống kê số giá trị phân biệt, tỷ lệ giá trị phổ biến nhất và kiểm tra thứ tự dòng."""
+    rows = []
+    n_rows = len(df)
+    head_n = min(10_000, n_rows)
+    tail_n = min(10_000, n_rows)
+    head_t_share = float(df[treatment_col].iloc[:head_n].mean()) if n_rows else np.nan
+    tail_t_share = float(df[treatment_col].iloc[-tail_n:].mean()) if n_rows else np.nan
+    for col in feature_cols:
+        if col not in df.columns:
+            continue
+        s = df[col].dropna()
+        vc = s.value_counts()
+        top_val = float(vc.index[0]) if not vc.empty else np.nan
+        top_cnt = int(vc.iloc[0]) if not vc.empty else 0
+        top_mask = df[col] == vc.index[0] if not vc.empty else pd.Series(False, index=df.index)
+        rows.append({
+            "variable": col,
+            "n_rows": n_rows,
+            "n_unique": int(s.nunique()),
+            "top_value": top_val,
+            "top_count": top_cnt,
+            "top_share": float(top_cnt / len(s)) if len(s) else np.nan,
+            "treatment_share_at_top_value": float(df.loc[top_mask, treatment_col].mean()) if top_mask.any() else np.nan,
+            "treatment_share_first_10k_rows": head_t_share,
+            "treatment_share_last_10k_rows": tail_t_share,
+        })
+    return pd.DataFrame(rows)
 
 
 def heterogeneity_bundle(

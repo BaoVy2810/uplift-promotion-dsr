@@ -48,8 +48,9 @@ Can thiệp là quảng cáo trực tuyến, không phải mã giảm giá. Chi 
 
 ## 8. Hạn chế
 - Đặc trưng ẩn danh: không gắn được ý nghĩa marketing.
-- Tỷ lệ conversion rất thấp.
+- Tỷ lệ conversion rất thấp; nhóm đối chứng chiếm ~15% (chỉ 4.063 lượt chuyển đổi ở control trên toàn bộ dữ liệu), nên phương sai có thể dồn vào số ít quan sát này khi dùng biến đổi nhãn có trọng số.
 - Dữ liệu ghép từ nhiều incrementality test: giả định SUTVA/khái quát cần nêu rõ.
+- Mẫu phân tầng 10% dùng hàm `hash` của Polars (`pl.struct(...).hash(seed=42)`), mà Polars không bảo đảm giá trị băm giống hệt giữa các phiên bản khác nhau; các phiên bản gói đã được ghim trong `environment.yml` và `environment-lock-osx-arm64.yml` để tái lập (G-10.12.26 Mục 4.2).
 - Điều kiện xác minh tải trước 08/12/2026 trong feedback G-02.12.26 đã đạt ngày 07/12/2026. Ảnh HTTP 403 cũ thuộc URL mirror X5 của scikit-uplift, không phải lỗi Criteo.
 
 ## 9. Xử lý trước khi dùng

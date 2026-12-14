@@ -19,7 +19,7 @@
 | Kiểm tra cân bằng, outcome/ATE, dị biệt thăm dò | Đã xuất SMD, kiểm định cân bằng, outcome/ATE và các bảng nhóm con | Các CSV được liệt kê ở Mục 8 |
 | Vẽ baseline control cùng ATE theo RFM | Đã vẽ hai bảng con monetary và frequency | `x5_rfm_baseline_ate.png` |
 | Kiểm tra rò rỉ thời gian của `first_redeem_date` | Khác biệt tỷ lệ sau cutoff có ý nghĩa; loại các trường `first_redeem` khỏi tập đặc trưng | `x5_first_redeem_audit.csv`; chi tiết ở Mục 6 |
-| Quyết định về age/gender | Giữ phân tích nhóm con ở mức thăm dò; quyết định so sánh fairness được ghi riêng, chưa xác nhận | [D-007](../decisions/D-007-sensitive-features-fairness.md) |
+| Quyết định về age/gender | Giữ phân tích nhóm con ở mức thăm dò; D-007 đã **Accepted** (chốt hai cấu hình và chỉ số công bằng định trước) | [D-007](../decisions/D-007-sensitive-features-fairness.md) |
 
 ## 2. Nguồn dữ liệu, mẫu và chất lượng
 
@@ -70,10 +70,10 @@ Bảng dưới đây lấy trực tiếp từ `x5_rfm_baseline_ate.csv`. “Base
 | Monetary | Q2 | 55,54% | +3,54 điểm % | [+2,67; +4,41] |
 | Monetary | Q3 | 68,47% | +2,92 điểm % | [+2,12; +3,73] |
 | Monetary | Q4 | 80,38% | +1,04 điểm % | [+0,35; +1,73] |
-| Frequency | Q1 | 31,75% | +4,34 điểm % | [+3,51; +5,17] |
-| Frequency | Q2 | 52,40% | +4,44 điểm % | [+3,57; +5,32] |
-| Frequency | Q3 | 70,39% | +2,58 điểm % | [+1,80; +3,37] |
-| Frequency | Q4 | 87,06% | +1,37 điểm % | [+0,79; +1,94] |
+| Frequency | Q1 | 32,43% | +4,41 điểm % | [+3,60; +5,22] |
+| Frequency | Q2 | 53,33% | +4,46 điểm % | [+3,57; +5,34] |
+| Frequency | Q3 | 71,15% | +2,42 điểm % | [+1,64; +3,20] |
+| Frequency | Q4 | 87,38% | +1,39 điểm % | [+0,81; +1,97] |
 
 ![Baseline control và ATE theo RFM](../../lab/reports/figures/x5_eda/x5_rfm_baseline_ate.png)
 
@@ -85,9 +85,9 @@ Bảng dưới đây lấy trực tiếp từ `x5_rfm_baseline_ate.csv`. “Base
 
 ### 6.1. Age/gender và công bằng
 
-ATE nhóm con khác nhau theo age và gender. Ví dụ, ATE ở nhóm 55–90 tuổi là +4,82 điểm phần trăm; hệ số tương tác của nhóm này so với nhóm tuổi tham chiếu là +3,43 điểm phần trăm (p < 0,001). Interaction với một mức gender cũng có p < 0,05. Đây là kết quả thăm dò nhiều phép kiểm định, không dùng làm quy tắc nhắm mục tiêu theo thuộc tính nhạy cảm.
+ATE nhóm con khác nhau theo age và gender. Ví dụ, ATE ở nhóm 55–90 tuổi là +4,82 điểm phần trăm; hệ số tương tác của nhóm này so với nhóm tuổi tham chiếu là +3,43 điểm phần trăm (p < 0,001). Interaction với một mức gender cũng có p < 0,05. Đây là kết quả thăm dò nhiều phép kiểm định, không dùng làm quy tắc nhắm mục tiêu theo thuộc tính được bảo vệ.
 
-Theo góp ý của Thầy, D-007 đề xuất so sánh hai pipeline mô hình hóa - có và không có age/gender - rồi báo cáo chênh lệch lợi nhuận quan sát khi bỏ hai biến (“cái giá của công bằng”). Việc này thuộc giai đoạn mô hình, chưa được thực hiện; quyết định chính thức vẫn cần thống nhất với cam kết trong Research Brief.
+Theo chốt của Thầy tại G-10.12.26 Mục 4.3, D-007 đã chuyển sang **Accepted**: cấu hình chính loại `age`/`gender`; cấu hình đối chiếu (chỉ trên X5) bổ sung `gender` và `age` theo khoảng để đo độ nhạy và "cái giá của công bằng" kèm paired bootstrap trên tập test khóa, đồng thời báo cáo hai chỉ số công bằng định trước cho cả hai cấu hình tại mỗi mức ngân sách $k$. Việc này được thực hiện ở giai đoạn mô hình hóa sau khi khóa `analysis_plan.md` v2.8.
 
 ![ATE thăm dò theo nhóm con X5](../../lab/reports/figures/x5_eda/x5_subgroup_forest.png)
 
@@ -115,7 +115,7 @@ Chia 60/20/20 phân tầng theo `treatment` × `target`, seed 42. Chưa huấn l
 | Outcome phân tích là `target` | Bộ dữ liệu không tách visit/conversion/spend |
 | Không dùng `first_redeem_date` làm feature | Chênh lệch tỷ lệ hậu-cutoff có ý nghĩa thống kê |
 | Giữ giả thuyết propensity có thể chọn “sure things” | Baseline tăng cùng monetary/frequency trong khi ATE giảm; giả thuyết cần kiểm định trên test |
-| Age/gender fairness | D-007 đề xuất so sánh có/không có hai biến; không triển khai targeting theo age/gender ở EDA |
+| Age/gender fairness | D-007 đã Accepted (cấu hình chính không `age`/`gender`, cấu hình đối chiếu đo độ nhạy trên X5) |
 
 ## 8. Đầu ra và giới hạn
 
