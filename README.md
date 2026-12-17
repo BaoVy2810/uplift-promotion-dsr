@@ -223,6 +223,15 @@ Each EDA notebook calls reusable functions from `lab/src/uplift_lab/` and writes
 
 Run the matching notebook in JupyterLab after placing its data under `data/raw/`. The equivalent Python entry points are `run_hillstrom_eda()`, `run_x5_eda()`, and `run_criteo_eda()` in `uplift_lab.pipelines`. These EDA entry points do not train uplift models.
 
+The preregistered first Hillstrom RQ2 run uses 5-fold cross-fitting over seeds `42, 101, 202, 303, 404` for `men vs control` and the `women vs control` robustness pair. Run it from the project environment:
+
+```bash
+conda activate uplift-promotion-dsr
+python lab/scripts/train_hillstrom.py
+```
+
+The script logs one MLflow run to the local, git-ignored `mlruns/` directory and writes per-seed metrics, a five-seed summary, and uplift-decile diagnostics under `lab/reports/tables/hillstrom_modeling/`. It records the current Git commit and Hillstrom source checksum in MLflow.
+
 ## 10. Reproducibility
 
 To support reproducible research:
