@@ -61,6 +61,9 @@ data/processed/*
 *.pdf
 *.gz
 mlruns/
+mlflow.db
+mlflow.db-*
+mlartifacts/
 
 # ==============================
 # Reports / Temporary files

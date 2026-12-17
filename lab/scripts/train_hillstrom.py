@@ -29,7 +29,7 @@ def main() -> None:
     commit_sha = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=root, text=True
     ).strip()
-    mlflow.set_tracking_uri((root / "mlruns").as_uri())
+    mlflow.set_tracking_uri(f"sqlite:///{root / 'mlflow.db'}")
     mlflow.set_experiment(args.experiment_name)
     with mlflow.start_run(run_name="hillstrom-visit-5fold-5seed") as run:
         mlflow.set_tags(

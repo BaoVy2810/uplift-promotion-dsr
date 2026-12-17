@@ -26,4 +26,4 @@ Analysis Plan chỉ nêu LightGBM nhưng chưa khóa siêu tham số. Để lư�
 
 ## Bằng chứng
 
-Run ID, commit SHA, checksum nguồn, bảng chỉ số và trạng thái hoàn tất được ghi trong `docs/research-log/2026-W51.md` và MLflow.
+Run ID, commit SHA, checksum nguồn, bảng chỉ số và trạng thái hoàn tất được ghi trong `docs/research-log/2026-W51.md` và MLflow. Tracking dùng SQLite cục bộ (file `mlflow.db`, artifacts tại `mlartifacts/`); cả hai đều bị Git ignore.

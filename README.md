@@ -230,7 +230,7 @@ conda activate uplift-promotion-dsr
 python lab/scripts/train_hillstrom.py
 ```
 
-The script logs one MLflow run to the local, git-ignored `mlruns/` directory and writes per-seed metrics, a five-seed summary, and uplift-decile diagnostics under `lab/reports/tables/hillstrom_modeling/`. It records the current Git commit and Hillstrom source checksum in MLflow.
+The script logs one MLflow run to the local, git-ignored SQLite database `mlflow.db` (with artifacts under `mlartifacts/`) and writes per-seed metrics, a five-seed summary, and uplift-decile diagnostics under `lab/reports/tables/hillstrom_modeling/`. It records the current Git commit and Hillstrom source checksum in MLflow.
 
 ## 10. Reproducibility
 
