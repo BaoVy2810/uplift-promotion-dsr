@@ -14,7 +14,7 @@ Analysis Plan v2.8 đã khóa trước khi huấn luyện. G-16.12.26/G-17.12.26
 - Đặc trưng: `recency`, `history_segment`, `history`, `mens`, `womens`, `zip_code`, `newbie`, `channel`. Không đưa `segment`, `group`, treatment hoặc outcome vào X.
 - Cross-fitting: StratifiedKFold 5 folds theo treatment × visit, lặp với seeds 42, 101, 202, 303, 404. Mỗi khách nhận một dự đoán ngoài fold trong mỗi seed.
 - Learners: response baseline (chỉ trên T=1), S-Learner, T-Learner, X-Learner, class transformation và EconML CausalForestDML; thêm xếp hạng ngẫu nhiên làm baseline chính sách.
-- Chỉ số: Qini AUC, AUUC và uplift@5/10/20/30/50%, tóm tắt trung bình và độ lệch chuẩn qua năm seeds.
+- Chỉ số: hệ số Qini chuẩn hóa, AUUC và uplift@5/10/20/30/50%, tóm tắt trung bình và độ lệch chuẩn qua năm seeds. Theo scikit-uplift, đây là các diện tích chuẩn hóa so với đường ngẫu nhiên và đường tối ưu; không gọi là “Qini AUC”.
 
 ## Chi tiết tính toán cố định cho lượt khởi đầu
 

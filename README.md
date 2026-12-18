@@ -205,10 +205,10 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 
 | Notebook | Description | Status |
 |---|---|---|
-| `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed (EDA only; no uplift training) |
+| `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed |
 | `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Completed on 200,039 labeled customers; includes RFM and `first_redeem_date` audit |
 | `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | v2.1 verified; full-data rates, outcomes, ATE and SMD; 10% sample for quick balance/heterogeneity checks |
-| Future notebooks | Feature engineering, model training, and evaluation | Planned |
+| Modeling scripts | Cross-fitted Hillstrom RQ2 and RQ1 experiments | Initial runs completed; X5 is next |
 
 Before running the notebooks:
 
@@ -223,14 +223,23 @@ Each EDA notebook calls reusable functions from `lab/src/uplift_lab/` and writes
 
 Run the matching notebook in JupyterLab after placing its data under `data/raw/`. The equivalent Python entry points are `run_hillstrom_eda()`, `run_x5_eda()`, and `run_criteo_eda()` in `uplift_lab.pipelines`. These EDA entry points do not train uplift models.
 
-The preregistered first Hillstrom RQ2 run uses 5-fold cross-fitting over seeds `42, 101, 202, 303, 404` for `men vs control` and the `women vs control` robustness pair. Run it from the project environment:
+The preregistered Hillstrom RQ2 run uses 5-fold cross-fitting over seeds `42, 101, 202, 303, 404` for `men vs control` and the `women vs control` robustness pair:
 
 ```bash
 conda activate uplift-promotion-dsr
 python lab/scripts/train_hillstrom.py
 ```
 
-The script logs one MLflow run to the local, git-ignored SQLite database `mlflow.db` (with artifacts under `mlartifacts/`) and writes per-seed metrics, a five-seed summary, and uplift-decile diagnostics under `lab/reports/tables/hillstrom_modeling/`. It records the current Git commit and Hillstrom source checksum in MLflow.
+The script logs an MLflow run to the local, git-ignored SQLite database `mlflow.db` (artifacts under `mlartifacts/`) and writes per-seed metrics, a five-seed summary, and decile diagnostics under `lab/reports/tables/hillstrom_modeling/`.
+
+The first Hillstrom RQ1 policy evaluation trains conversion models with the same cross-fitting design, averages each customer's out-of-fold scores over five seeds, and compares random, response-baseline, uplift, and profit-driven uplift policies. It evaluates conversion profit and observed gross incremental spend at the registered budget/cost grid, with a paired 1,000-replicate bootstrap at the 20% budget reference scenario:
+
+```bash
+conda activate uplift-promotion-dsr
+python lab/scripts/train_hillstrom_rq1.py
+```
+
+Outputs are `hillstrom_rq1_policy_metrics.csv` and `hillstrom_rq1_paired_bootstrap.csv` in `lab/reports/tables/hillstrom_modeling/`. The decision record documents the bootstrap reference and why spend is reported as gross incremental spend rather than net profit. Review the results before starting the X5 run; the analysis plan v2.8 remains locked.
 
 ## 10. Reproducibility
 
@@ -275,7 +284,7 @@ Key principles:
 
 ## 13. Current Research Status
 
-**Current phase:** Research preparation and preliminary EDA; model training has not started.
+**Current phase:** Initial Hillstrom modeling; RQ2 and RQ1 runs are recorded, with X5 modeling next.
 
 | Workstream | Current status |
 |---|---|
@@ -283,11 +292,13 @@ Key principles:
 | Literature Matrix | v2 has 17 papers; expanding toward 30 using a documented search/snowballing process |
 | Zotero and `library.bib` | Bibliography is being reconciled with the Literature Matrix and dataset citations |
 | Repository and Python environment | Shared loaders and EDA pipelines are in place; Hugging Face dependency is included in `environment.yml` |
-| Hillstrom EDA | Complete; no uplift model trained |
+| Hillstrom EDA | Complete |
 | X5 EDA | Complete on 200,039 labeled customers; RFM pattern and temporal audit documented |
 | Criteo EDA | v2.1 verified; full-data descriptive summaries and 10% exploratory checks complete |
-| Analysis plan | v2.7 updated with the latest data checks; review/commit before the planned model stage from 14/12/2026 |
-| Uplift model experiments | Not started |
+| Analysis plan | v2.8 locked and tagged before model training |
+| Hillstrom RQ2 | Initial cross-fitted `visit` run complete; see D-008 and MLflow |
+| Hillstrom RQ1 | Initial cross-fitted policy comparison complete; paired bootstrap at the registered 20% reference scenario; see D-009 and MLflow |
+| X5 / Criteo modeling | Not started; X5 follows Hillstrom review |
 | RQ3 artefact and expert evaluation | Protocol documented; artefact build and evaluation have not started |
 | Web application | Not started |
 
