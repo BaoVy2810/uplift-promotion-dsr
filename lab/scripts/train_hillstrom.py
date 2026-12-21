@@ -1,14 +1,18 @@
-"""Run the preregistered Hillstrom RQ2 cross-fitting experiment."""
+"""Run the preregistered Hillstrom RQ2 cross-fitting experiment.
+
+The script refuses to start unless `git status` is clean, then records that
+commit SHA in the MLflow run.
+"""
 
 from __future__ import annotations
 
 import argparse
-import subprocess
 from pathlib import Path
 
 import mlflow
 
 from uplift_lab.modeling import LIGHTGBM_PARAMS, SEEDS, train_hillstrom_crossfit
+from uplift_lab.reproducibility import require_clean_commit
 
 
 def project_root() -> Path:
@@ -26,9 +30,7 @@ def main() -> None:
     parser.add_argument("--data-home", type=Path, default=root / "data" / "raw")
     args = parser.parse_args()
 
-    commit_sha = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=root, text=True
-    ).strip()
+    commit_sha = require_clean_commit(root)
     mlflow.set_tracking_uri(f"sqlite:///{root / 'mlflow.db'}")
     mlflow.set_experiment(args.experiment_name)
     with mlflow.start_run(run_name="hillstrom-visit-5fold-5seed") as run:
@@ -37,6 +39,7 @@ def main() -> None:
                 "dataset": "Hillstrom MineThatData",
                 "analysis_plan": "analysis-plan-v2.8",
                 "git_commit": commit_sha,
+                "git_status": "clean",
                 "experiment_scope": "RQ2; visit; men vs control primary; women vs control robustness",
             }
         )
@@ -56,7 +59,7 @@ def main() -> None:
         )
         print(f"MLflow run ID: {result['run_id']}")
         print(f"Commit SHA: {commit_sha}")
-        print(f"Source SHA-256: {result['source_sha256']}")
+        print(f"Dataset SHA-256: {result['source_sha256']}")
         print(f"Metrics by seed: {result['per_seed_path']}")
         print(f"Summary: {result['summary_path']}")
         print(result["metrics_summary"].to_string(index=False))

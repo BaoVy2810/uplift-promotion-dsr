@@ -232,7 +232,7 @@ python lab/scripts/train_hillstrom.py
 
 The script logs an MLflow run to the local, git-ignored SQLite database `mlflow.db` (artifacts under `mlartifacts/`) and writes per-seed metrics, a five-seed summary, and decile diagnostics under `lab/reports/tables/hillstrom_modeling/`.
 
-The first Hillstrom RQ1 policy evaluation trains conversion models with the same cross-fitting design, averages each customer's out-of-fold scores over five seeds, and compares random, response-baseline, uplift, and profit-driven uplift policies. It evaluates conversion profit and observed gross incremental spend at the registered budget/cost grid, with a paired 1,000-replicate bootstrap at the 20% budget reference scenario:
+The Hillstrom RQ1 policy evaluation trains conversion models with the same cross-fitting design, averages each customer's out-of-fold scores over five seeds, and compares random, purchase-probability (response baseline), uplift, and profit-driven uplift policies. It evaluates conversion profit and observed gross incremental spend on the registered cost grid. A paired 1,000-replicate bootstrap covers every registered budget at the 18/12 reference point `c=0.05`, `delta=1`; the other cost cells stay point estimates. The script records the git commit and stops unless the worktree is clean:
 
 ```bash
 conda activate uplift-promotion-dsr
@@ -297,7 +297,7 @@ Key principles:
 | Criteo EDA | v2.1 verified; full-data descriptive summaries and 10% exploratory checks complete |
 | Analysis plan | v2.8 locked and tagged before model training |
 | Hillstrom RQ2 | Initial cross-fitted `visit` run complete; see D-008 and MLflow |
-| Hillstrom RQ1 | Initial cross-fitted policy comparison complete; paired bootstrap at the registered 20% reference scenario; see D-009 and MLflow |
+| Hillstrom RQ1 | Cross-fitted policy comparison; paired bootstrap across the budget grid at `c=0.05`, `delta=1` (D-010); see D-009 and MLflow |
 | X5 / Criteo modeling | Not started; X5 follows Hillstrom review |
 | RQ3 artefact and expert evaluation | Protocol documented; artefact build and evaluation have not started |
 | Web application | Not started |
