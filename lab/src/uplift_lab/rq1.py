@@ -80,61 +80,90 @@ def _observed_metrics(
 
 
 def _bootstrap_policy_differences(
-    masks: dict[str, np.ndarray],
+    masks_by_budget: dict[float, dict[str, np.ndarray]],
     treatment: np.ndarray,
     conversion: np.ndarray,
     spend: np.ndarray,
     rng: np.random.Generator,
+    contact_cost: float = BOOTSTRAP_CONTACT_COST,
+    discount: float = BOOTSTRAP_DISCOUNT,
 ) -> list[dict[str, Any]]:
-    """Paired customer bootstrap at the 20% budget/reference cost scenario."""
-    names = list(masks)
+    """Paired customer bootstrap at one cost point across the budget grid.
+
+    One resample stream is shared by every budget and policy. The draw order
+    matches the 18/12 reference run, so the 20% interval is unchanged when the
+    selected sets are unchanged.
+    """
+    if not masks_by_budget:
+        raise ValueError("Paired bootstrap requires at least one budget.")
+    names = list(next(iter(masks_by_budget.values())))
+    for masks in masks_by_budget.values():
+        if list(masks) != names:
+            raise ValueError("Every budget must use the same policy order.")
     n = len(treatment)
-    out_profit = {name: np.empty(BOOTSTRAP_REPS) for name in names}
-    out_spend = {name: np.empty(BOOTSTRAP_REPS) for name in names}
-    # Resample the same customer indices for every policy in each replicate.
+    out_profit = {
+        budget: {name: np.empty(BOOTSTRAP_REPS) for name in names}
+        for budget in masks_by_budget
+    }
+    out_spend = {
+        budget: {name: np.empty(BOOTSTRAP_REPS) for name in names}
+        for budget in masks_by_budget
+    }
+    # Resample the same customer indices for every policy and budget.
     for start in range(0, BOOTSTRAP_REPS, 20):
         stop = min(start + 20, BOOTSTRAP_REPS)
         draws = rng.integers(0, n, size=(stop - start, n))
         for local, sample in enumerate(draws):
             row = start + local
             sampled_t = treatment[sample]
-            for name, mask in masks.items():
-                chosen = mask[sample]
-                mt = chosen & (sampled_t == 1)
-                mc = chosen & (sampled_t == 0)
-                n_selected = int(chosen.sum())
-                if not mt.any() or not mc.any():
-                    out_profit[name][row] = np.nan
-                    out_spend[name][row] = np.nan
-                    continue
-                pt = float(conversion[sample][mt].mean())
-                pc = float(conversion[sample][mc].mean())
-                st = float(spend[sample][mt].mean())
-                sc = float(spend[sample][mc].mean())
-                out_profit[name][row] = n_selected * (
-                    (pt - pc) * MARGIN - BOOTSTRAP_DISCOUNT * pt - BOOTSTRAP_CONTACT_COST
-                )
-                out_spend[name][row] = n_selected * (st - sc)
+            for budget, masks in masks_by_budget.items():
+                for name, mask in masks.items():
+                    chosen = mask[sample]
+                    mt = chosen & (sampled_t == 1)
+                    mc = chosen & (sampled_t == 0)
+                    n_selected = int(chosen.sum())
+                    if not mt.any() or not mc.any():
+                        out_profit[budget][name][row] = np.nan
+                        out_spend[budget][name][row] = np.nan
+                        continue
+                    pt = float(conversion[sample][mt].mean())
+                    pc = float(conversion[sample][mc].mean())
+                    st = float(spend[sample][mt].mean())
+                    sc = float(spend[sample][mc].mean())
+                    out_profit[budget][name][row] = n_selected * (
+                        (pt - pc) * MARGIN - discount * pt - contact_cost
+                    )
+                    out_spend[budget][name][row] = n_selected * (st - sc)
     baseline = "response_baseline"
     rows = []
-    for name in names:
-        if name == baseline:
-            continue
-        for outcome, values in (("conversion_profit", out_profit), ("incremental_spend", out_spend)):
-            delta = values[name] - values[baseline]
-            delta = delta[np.isfinite(delta)]
-            rows.append({
-                "policy": name,
-                "reference_policy": baseline,
-                "outcome": outcome,
-                "budget": BOOTSTRAP_BUDGET,
-                "contact_cost": BOOTSTRAP_CONTACT_COST,
-                "discount": BOOTSTRAP_DISCOUNT,
-                "bootstrap_reps": BOOTSTRAP_REPS,
-                "difference_mean": float(delta.mean()),
-                "ci95_lower": float(np.quantile(delta, 0.025)),
-                "ci95_upper": float(np.quantile(delta, 0.975)),
-            })
+    for budget, masks in masks_by_budget.items():
+        for name in names:
+            if name == baseline:
+                continue
+            for outcome, values in (
+                ("conversion_profit", out_profit[budget]),
+                ("incremental_spend", out_spend[budget]),
+            ):
+                delta = values[name] - values[baseline]
+                delta = delta[np.isfinite(delta)]
+                if delta.size == 0:
+                    mean = lower = upper = np.nan
+                else:
+                    mean = float(delta.mean())
+                    lower = float(np.quantile(delta, 0.025))
+                    upper = float(np.quantile(delta, 0.975))
+                rows.append({
+                    "policy": name,
+                    "reference_policy": baseline,
+                    "outcome": outcome,
+                    "budget": budget,
+                    "contact_cost": contact_cost,
+                    "discount": discount,
+                    "bootstrap_reps": BOOTSTRAP_REPS,
+                    "difference_mean": mean,
+                    "ci95_lower": lower,
+                    "ci95_upper": upper,
+                })
     return rows
 
 
@@ -177,7 +206,7 @@ def train_hillstrom_rq1(
 
         # Average the five independent out-of-fold scores before selecting customers.
         scores = {name: np.mean(values, axis=0) for name, values in predictions_by_model.items()}
-        policy_masks: dict[str, np.ndarray] = {}
+        masks_by_budget: dict[float, dict[str, np.ndarray]] = {}
         for k in RQ1_BUDGETS:
             for cost in CONTACT_COSTS:
                 for discount in DISCOUNTS:
@@ -213,7 +242,7 @@ def train_hillstrom_rq1(
                             "model": name, "budget": k, "contact_cost": cost,
                             "discount": discount, **metrics,
                         })
-                    if (k, cost, discount) == (BOOTSTRAP_BUDGET, BOOTSTRAP_CONTACT_COST, BOOTSTRAP_DISCOUNT):
+                    if (cost, discount) == (BOOTSTRAP_CONTACT_COST, BOOTSTRAP_DISCOUNT):
                         policy_masks = {
                             "random": _choose(scores["random"], k),
                             "response_baseline": _choose(scores["response_baseline"], k),
@@ -222,10 +251,13 @@ def train_hillstrom_rq1(
                             policy_masks[f"uplift:{name}"] = _choose(scores[name], k)
                             profit_score = scores[name] * MARGIN - discount * scores["response_baseline"] - cost
                             policy_masks[f"profit_uplift:{name}"] = _choose(profit_score, k, positive_only=True)
+                        masks_by_budget[k] = policy_masks
+        if set(masks_by_budget) != set(RQ1_BUDGETS):
+            raise RuntimeError("Paired bootstrap is missing a registered budget.")
         bootstrap_rows.extend(
             {"pair": f"{group}_vs_control", **row}
             for row in _bootstrap_policy_differences(
-                policy_masks, treatment, conversion, spend, np.random.default_rng(20261218)
+                masks_by_budget, treatment, conversion, spend, np.random.default_rng(20261218)
             )
         )
 
@@ -247,11 +279,19 @@ def train_hillstrom_rq1(
         "folds": 5, "lightgbm_params": str(LIGHTGBM_PARAMS),
         "margin": MARGIN, "contact_cost_grid": str(CONTACT_COSTS),
         "discount_grid": str(DISCOUNTS), "bootstrap_reps": BOOTSTRAP_REPS,
-        "bootstrap_reference": f"k={BOOTSTRAP_BUDGET};c={BOOTSTRAP_CONTACT_COST};delta={BOOTSTRAP_DISCOUNT}",
+        "bootstrap_reference": (
+            f"k={BOOTSTRAP_BUDGET};c={BOOTSTRAP_CONTACT_COST};delta={BOOTSTRAP_DISCOUNT};"
+            "chosen=2026-12-18"
+        ),
+        "bootstrap_budgets": ",".join(str(k) for k in RQ1_BUDGETS),
+        "bootstrap_scope": (
+            f"paired bootstrap at c={BOOTSTRAP_CONTACT_COST}, delta={BOOTSTRAP_DISCOUNT} "
+            "for every registered budget; other sensitivity cells are point estimates"
+        ),
         "spend_metric": "gross_incremental_spend; net spend profit not calculated",
     })
     mlflow.log_artifact(str(metrics_path))
     mlflow.log_artifact(str(bootstrap_path))
-    return {"run_id": mlflow_run_id, "source_sha256": source_hash,
+    return {"run_id": mlflow_run_id, "dataset_sha256": source_hash,
             "metrics_path": metrics_path, "bootstrap_path": bootstrap_path,
             "metrics": metrics, "bootstrap": bootstrap}
