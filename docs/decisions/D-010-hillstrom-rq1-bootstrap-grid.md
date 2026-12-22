@@ -17,3 +17,14 @@ G-20.12.26 Mục 6 yêu cầu mở bootstrap ghép cặp ra cả lưới ngân s
 ## Diễn giải
 
 Khoảng tin cậy mô tả bất định trên mẫu Hillstrom và chưa hiệu chỉnh cho nhiều phép so sánh. Tóm tắt phải nêu mọi chính sách, không chỉ chính sách có điểm cao nhất.
+
+## Kết quả chạy lại từ commit sạch (21/12/2026)
+
+- **MLflow run ID:** `aa361ffbc5fd4ea1bd5a1a7e27e9d622`
+- **Commit SHA:** `bf3810867622d32fd40a7d57e1a532f7aeccd9e0` (`git status` sạch trước khi chạy)
+- **Dataset SHA-256:** `bab6578f60db5d792f1c2372c502f029152a5249cf5ea84390f3b7f885d7234f`
+- **Đối chiếu khớp lượt 18/12:** `hillstrom_rq1_policy_metrics.csv` khớp hoàn toàn và bootstrap tại `k=20%, c=0.05, delta=1` khớp hoàn toàn với lượt `abb842e43bb5411592ffd9fe87fa932d`; D-009 đã dẫn sang run mới này.
+- **Tóm tắt trên lưới ngân sách (`5%`–`100%` tại `c=0.05, delta=1`, KTC 95% chưa hiệu chỉnh nhiều phép so sánh):**
+  - Tại ngân sách nhỏ (`5%`, `10%`, `20%`) trên `men vs control`, không chính sách uplift nào vượt `response_baseline` với KTC 95% không chứa 0; một số chính sách thấp hơn rõ (`uplift:t_learner` và `profit_uplift:t_learner` ở `5%`; `uplift:s_learner`, `uplift:class_transformation`, `uplift:causal_forest`, `profit_uplift:causal_forest` ở `10%`; `profit_uplift:s_learner`, `uplift:class_transformation`, `profit_uplift:class_transformation` ở `20%`). Ở `women vs control` tại `20%`, mọi KTC đều chứa 0.
+  - Tại ngân sách `40%` và `50%` trên `men vs control`, `uplift:s_learner`, `uplift:t_learner`, `profit_uplift:t_learner` (ở `40%`–`50%`) và `uplift:causal_forest` (ở `50%`) vượt `response_baseline` với KTC dương (từ `+0,97` đến `+795,41`).
+  - Tại `100%` trên `women vs control`, cả năm chính sách `profit_uplift` đều cao hơn `response_baseline` (KTC từ `+242,89` đến `+1.716,96`) nhờ cơ chế dừng ở ngưỡng $\Delta \hat{\Pi} > 0$, trong khi `men vs control` không có khác biệt có ý nghĩa ở `100%`.
