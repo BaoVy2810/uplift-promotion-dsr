@@ -241,6 +241,15 @@ python lab/scripts/train_hillstrom_rq1.py
 
 Outputs are `hillstrom_rq1_policy_metrics.csv` and `hillstrom_rq1_paired_bootstrap.csv` in `lab/reports/tables/hillstrom_modeling/`. The decision record documents the bootstrap reference and why spend is reported as gross incremental spend rather than net profit. Review the results before starting the X5 run; the analysis plan v2.8 remains locked.
 
+The X5 run is specified in D-011 and uses the fixed 60/20/20 split, two D-007 fairness configurations, validation-only hyperparameter selection, and a locked test set. Its script refuses to run from a dirty worktree. Start the official run from a clean commit containing D-011 and the X5 code:
+
+```bash
+conda activate uplift-promotion-dsr
+python lab/scripts/train_x5.py
+```
+
+The run writes validation choices, test metrics, uplift-decile diagnostics, policy results, subgroup fairness results, and paired bootstrap intervals to `lab/reports/tables/x5_modeling/`; raw data and row-level predictions stay local. G-23.12.26 schedules the official X5 run from 28/12/2026.
+
 ## 10. Reproducibility
 
 To support reproducible research:
@@ -298,7 +307,8 @@ Key principles:
 | Analysis plan | v2.8 locked and tagged before model training |
 | Hillstrom RQ2 | Initial cross-fitted `visit` run complete; see D-008 and MLflow |
 | Hillstrom RQ1 | Cross-fitted policy comparison; paired bootstrap across the budget grid at `c=0.05`, `delta=1` (D-010); see D-009 and MLflow |
-| X5 / Criteo modeling | Not started; X5 follows Hillstrom review |
+| X5 modeling | D-011 and training script prepared; official clean-commit run scheduled from 28/12/2026 |
+| Criteo modeling | Not started; follows X5 |
 | RQ3 artefact and expert evaluation | Protocol documented; artefact build and evaluation have not started |
 | Web application | Not started |
 
