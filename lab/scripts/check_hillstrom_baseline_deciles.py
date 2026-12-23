@@ -1,8 +1,8 @@
-"""Post-hoc exploratory check (G-18.12.26 Mục 2.3): baseline decile visit rates and ratios.
+"""Post-hoc exploratory baseline decile check for visit or conversion.
 
-Computes out-of-fold response baseline scores P(visit=1 | X, T=1) via the same
+Computes out-of-fold response baseline scores P(Y=1 | X, T=1) via the same
 5-fold x 5-seed cross-fitting setup as D-008, splits customers into 10 value
-deciles, and reports treated/control visit rates, rate difference, and rate ratio.
+deciles, and reports treated/control outcome rates, rate difference, and rate ratio.
 Explicitly marked post-hoc exploratory (does not modify preregistered RQ1/RQ2 runs).
 """
 
@@ -22,12 +22,18 @@ from sklearn.preprocessing import OneHotEncoder
 from uplift_lab.modeling import CATEGORICAL_FEATURES, NUMERIC_FEATURES
 
 
-def compute_baseline_decile_check(data_home: Path | None = None) -> pd.DataFrame:
+def compute_baseline_decile_check(
+    data_home: Path | None = None, outcome_name: str = "visit"
+) -> pd.DataFrame:
+    if outcome_name not in {"visit", "conversion"}:
+        raise ValueError("outcome_name must be 'visit' or 'conversion'.")
     df = load_hillstrom_data(data_home=data_home)
     rows: list[dict[str, object]] = []
 
     for treatment_group in ("men", "women"):
-        X, treatment, outcome = _pair_data(df, treatment_group)
+        X, treatment, _ = _pair_data(df, treatment_group)
+        pair = df.loc[df.group.isin(["control", treatment_group])].reset_index(drop=True)
+        outcome = pair[outcome_name].to_numpy(dtype=np.int8)
         stratum = np.char.add(
             np.char.add(treatment.astype(str), "_"), outcome.astype(str)
         )
@@ -59,24 +65,24 @@ def compute_baseline_decile_check(data_home: Path | None = None) -> pd.DataFrame
             "decile_high_to_low": deciles,
             "score": mean_score,
             "treatment": treatment,
-            "visit": outcome,
+            outcome_name: outcome,
         })
         for decile, grp in frame.groupby("decile_high_to_low", sort=True):
-            t_grp = grp.loc[grp["treatment"] == 1, "visit"]
-            c_grp = grp.loc[grp["treatment"] == 0, "visit"]
+            t_grp = grp.loc[grp["treatment"] == 1, outcome_name]
+            c_grp = grp.loc[grp["treatment"] == 0, outcome_name]
             p_t = float(t_grp.mean())
             p_c = float(c_grp.mean())
             rows.append({
                 "analysis_stage": "post_hoc_exploratory",
                 "pair": f"{treatment_group}_vs_control",
-                "outcome": "visit",
+                "outcome": outcome_name,
                 "decile_high_to_low": int(decile),
                 "n_total": int(len(grp)),
                 "n_treatment": int(len(t_grp)),
                 "n_control": int(len(c_grp)),
                 "mean_baseline_score": float(grp["score"].mean()),
-                "treated_visit_rate": p_t,
-                "control_visit_rate": p_c,
+                f"treated_{outcome_name}_rate": p_t,
+                f"control_{outcome_name}_rate": p_c,
                 "rate_diff": p_t - p_c,
                 "rate_ratio": (p_t / p_c) if p_c > 0 else np.nan,
             })
@@ -88,14 +94,15 @@ def main() -> None:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-home", type=Path, default=root / "data" / "raw")
+    parser.add_argument("--outcome", choices=("visit", "conversion"), default="visit")
     args = parser.parse_args()
-    out = compute_baseline_decile_check(data_home=args.data_home)
-    out_path = root / "lab" / "reports" / "tables" / "hillstrom_modeling" / "hillstrom_rq2_baseline_deciles_exploratory.csv"
+    out = compute_baseline_decile_check(data_home=args.data_home, outcome_name=args.outcome)
+    out_path = root / "lab" / "reports" / "tables" / "hillstrom_modeling" / f"hillstrom_baseline_deciles_{args.outcome}_posthoc.csv"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(out_path, index=False)
     print(f"Saved: {out_path}")
     print(out[out["pair"] == "men_vs_control"][
-        ["decile_high_to_low", "control_visit_rate", "treated_visit_rate", "rate_diff", "rate_ratio"]
+        ["decile_high_to_low", f"control_{args.outcome}_rate", f"treated_{args.outcome}_rate", "rate_diff", "rate_ratio"]
     ].round(4).to_string(index=False))
 
 
