@@ -32,3 +32,5 @@ Khoảng tin cậy mô tả bất định trên mẫu Hillstrom và chưa hiệu
 ## Truy vết commit
 
 Ngày 24/12/2026, commit của lượt MLflow `aa361ffbc5fd4ea1bd5a1a7e27e9d622` là `bf3810867622d32fd40a7d57e1a532f7aeccd9e0`. Commit `cdce47c` trên main có cùng tree `b88495f61c1fdeb5d8fa38ef17c655672e2d7a13`. SHA trong MLflow được giữ theo lượt chạy thực tế.
+
+Tag `rq1-official-bf38108` trỏ tới commit gốc `bf3810867622d32fd40a7d57e1a532f7aeccd9e0` của lượt MLflow `aa361ffbc5fd4ea1bd5a1a7e27e9d622`.
