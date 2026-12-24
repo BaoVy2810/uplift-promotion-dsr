@@ -38,7 +38,7 @@ X5_GRID = (
 MARGIN = 10.0
 BOOTSTRAP_REPS = 1000
 BOOTSTRAP_COST = 0.05
-BOOTSTRAP_DISCOUNT = 1.0
+BOOTSTRAP_DISCOUNTS = (0.5, 1.0)
 LEARNERS = ("response_baseline", "s_learner", "t_learner", "x_learner",
             "class_transformation", "causal_forest")
 UPLIFT_LEARNERS = LEARNERS[1:]
@@ -354,7 +354,7 @@ def train_x5(
     fairness_rows: list[dict[str, Any]] = []
     decile_rows: list[dict[str, Any]] = []
     bootstrap_rows: list[dict[str, Any]] = []
-    masks_for_bootstrap: dict[str, dict[float, dict[str, np.ndarray]]] = {}
+    masks_for_bootstrap: dict[str, dict[tuple[float, float], dict[str, np.ndarray]]] = {}
     for config, fitted in configs.items():
         scores = fitted["scores"]
         for learner, score in scores.items():
@@ -367,12 +367,13 @@ def train_x5(
             rq2_rows.append({"config": config, "learner": learner,
                              "n_test": len(test_idx), **metrics})
         decile_rows.extend(_decile_rows(config, y_test, t_test, scores))
-        config_masks: dict[float, dict[str, np.ndarray]] = {}
+        config_masks: dict[tuple[float, float], dict[str, np.ndarray]] = {}
         for budget in X5_BUDGETS:
-            reference_masks = _policy_masks(
-                scores, budget, BOOTSTRAP_COST, BOOTSTRAP_DISCOUNT
-            )
-            config_masks[budget] = reference_masks
+            reference_masks = _policy_masks(scores, budget, BOOTSTRAP_COST, 1.0)
+            for discount in BOOTSTRAP_DISCOUNTS:
+                config_masks[(budget, discount)] = _policy_masks(
+                    scores, budget, BOOTSTRAP_COST, discount
+                )
             for cost in X5_COSTS:
                 for discount in X5_DISCOUNTS:
                     masks = _policy_masks(scores, budget, cost, discount)
@@ -388,58 +389,47 @@ def train_x5(
             ))
         masks_for_bootstrap[config] = config_masks
     rng = np.random.default_rng(20261228)
-    policies = list(masks_for_bootstrap["primary"][X5_BUDGETS[0]])
-    boot_policy = {budget: {name: np.empty(BOOTSTRAP_REPS) for name in policies}
-                   for budget in X5_BUDGETS}
-    boot_primary = {budget: {name: np.empty(BOOTSTRAP_REPS) for name in policies}
-                    for budget in X5_BUDGETS}
-    boot_reference = {budget: {name: np.empty(BOOTSTRAP_REPS) for name in policies}
-                      for budget in X5_BUDGETS}
+    cells = [(budget, discount) for budget in X5_BUDGETS for discount in BOOTSTRAP_DISCOUNTS]
+    policies = list(masks_for_bootstrap["primary"][cells[0]])
+    boot_policy = {cell: {name: np.empty(BOOTSTRAP_REPS) for name in policies}
+                   for cell in cells}
+    boot_gap = {cell: {name: np.empty(BOOTSTRAP_REPS) for name in policies}
+                for cell in cells}
     for rep in range(BOOTSTRAP_REPS):
-        # One paired customer resample is shared across both configs, every policy,
-        # and every registered budget in this replicate.
+        # Share each customer resample across policies, configurations and cost cells.
         sample = rng.integers(0, len(test_idx), size=len(test_idx))
         sampled_t, sampled_y = t_test[sample], y_test[sample]
-        for budget in X5_BUDGETS:
-            primary = masks_for_bootstrap["primary"][budget]
-            reference = masks_for_bootstrap["reference"][budget]
+        for cell in cells:
+            _, discount = cell
+            primary = masks_for_bootstrap["primary"][cell]
+            reference = masks_for_bootstrap["reference"][cell]
             for name in policies:
                 p_val = _profit(primary[name][sample], sampled_t, sampled_y,
-                                BOOTSTRAP_COST, BOOTSTRAP_DISCOUNT)
+                                BOOTSTRAP_COST, discount)
                 r_val = _profit(reference[name][sample], sampled_t, sampled_y,
-                                BOOTSTRAP_COST, BOOTSTRAP_DISCOUNT)
-                boot_primary[budget][name][rep] = p_val
-                boot_reference[budget][name][rep] = r_val
-                if name != "response_baseline":
-                    baseline = _profit(primary["response_baseline"][sample], sampled_t,
-                                       sampled_y, BOOTSTRAP_COST, BOOTSTRAP_DISCOUNT)
-                    boot_policy[budget][name][rep] = p_val - baseline
-    for budget in X5_BUDGETS:
+                                BOOTSTRAP_COST, discount)
+                boot_policy[cell][name][rep] = p_val
+                boot_gap[cell][name][rep] = r_val - p_val
+    for cell in cells:
+        budget, discount = cell
         for name in policies:
+            comparisons = []
             if name != "response_baseline":
-                vals = boot_policy[budget][name][np.isfinite(boot_policy[budget][name])]
+                comparisons.append(("policy_minus_primary_response_baseline", "primary",
+                                    boot_policy[cell][name] -
+                                    boot_policy[cell]["response_baseline"]))
+            comparisons.append(("reference_minus_primary_fairness_price", "both",
+                                boot_gap[cell][name]))
+            for comparison, config, values in comparisons:
+                values = values[np.isfinite(values)]
                 bootstrap_rows.append({
-                    "comparison": "policy_minus_primary_response_baseline",
-                    "config": "primary", "policy": name, "budget": budget,
-                    "contact_cost": BOOTSTRAP_COST, "discount": BOOTSTRAP_DISCOUNT,
-                    "bootstrap_reps": BOOTSTRAP_REPS,
-                    "bootstrap_valid_reps": int(vals.size),
-                    "difference_mean": float(vals.mean()) if vals.size else np.nan,
-                    "ci95_lower": float(np.quantile(vals, 0.025)) if vals.size else np.nan,
-                    "ci95_upper": float(np.quantile(vals, 0.975)) if vals.size else np.nan,
+                    "comparison": comparison, "config": config, "policy": name,
+                    "budget": budget, "contact_cost": BOOTSTRAP_COST, "discount": discount,
+                    "bootstrap_reps": BOOTSTRAP_REPS, "bootstrap_valid_reps": int(values.size),
+                    "difference_mean": float(values.mean()) if values.size else np.nan,
+                    "ci95_lower": float(np.quantile(values, 0.025)) if values.size else np.nan,
+                    "ci95_upper": float(np.quantile(values, 0.975)) if values.size else np.nan,
                 })
-            delta = boot_reference[budget][name] - boot_primary[budget][name]
-            delta = delta[np.isfinite(delta)]
-            bootstrap_rows.append({
-                "comparison": "reference_minus_primary_fairness_price",
-                "config": "both", "policy": name, "budget": budget,
-                "contact_cost": BOOTSTRAP_COST, "discount": BOOTSTRAP_DISCOUNT,
-                "bootstrap_reps": BOOTSTRAP_REPS,
-                "bootstrap_valid_reps": int(delta.size),
-                "difference_mean": float(delta.mean()) if delta.size else np.nan,
-                "ci95_lower": float(np.quantile(delta, 0.025)) if delta.size else np.nan,
-                "ci95_upper": float(np.quantile(delta, 0.975)) if delta.size else np.nan,
-            })
 
     out_dir = root / "lab" / "reports" / "tables" / "x5_modeling"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -470,7 +460,7 @@ def train_x5(
         "split_seed": X5_SEED, "n_train": len(train_idx), "n_validation": len(val_idx),
         "n_test": len(test_idx), "budget_grid": str(X5_BUDGETS),
         "contact_cost_grid": str(X5_COSTS), "discount_grid": str(X5_DISCOUNTS),
-        "bootstrap_reps": BOOTSTRAP_REPS,
+        "bootstrap_reps": BOOTSTRAP_REPS, "bootstrap_discounts": str(BOOTSTRAP_DISCOUNTS),
     })
     for filename, digest in hashes.items():
         mlflow.log_param(f"sha256_{filename.replace('.', '_')}", digest)

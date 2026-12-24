@@ -18,7 +18,7 @@ G-23.12.26 Mục 2 yêu cầu bắt đầu X5 sau Hillstrom, dựng cấu hình 
 
 - RQ2: hệ số Qini chuẩn hóa, AUUC và uplift@k trên test; báo cáo riêng Primary và Reference. Với từng uplift learner, chia 10 nhóm điểm dự đoán và ghi uplift dự đoán trung bình so với uplift quan sát cùng sai số chuẩn.
 - RQ1: bốn họ chính sách (random, theo xác suất mua, uplift, uplift có lợi nhuận), mỗi learner là một dòng; lợi nhuận tính trên `target` quan sát. Dùng lưới ngân sách 5%, 10%, 20%, 30%, 40%, 50%, 100%, `m=10`, `c={0.01,0.05,0.1,0.5}`, `delta={0,0.25,0.5,0.75,1,2,3,5}`.
-- Paired bootstrap dùng cùng mẫu khách cho mọi chính sách ở `c=0.05`, `delta=1`, trên mọi mức ngân sách; 1.000 lần lặp. Các ô chi phí khác chỉ là ước lượng điểm.
+- Paired bootstrap dùng cùng mẫu khách cho mọi chính sách ở `c=0.05`, `delta ∈ {0.5, 1}`, trên mọi mức ngân sách, 1.000 lần lặp. Bổ sung `delta=0.5` trước lượt huấn luyện chính thức theo G-24.12.26 Mục 4.2. Với τ≈0,0332, m=10 và pT≈0,6365, ngưỡng hòa vốn xấp xỉ 0,44. Giữ `delta=1` để so với Hillstrom. Các ô còn lại chỉ có ước lượng điểm.
 - Theo D-007, với cả hai cấu hình và từng mức ngân sách, xuất selection rate theo `gender`/`age_band`, tỷ số selection rate nhóm thấp nhất/cao nhất, uplift quan sát trong nhóm được chọn, và chênh lệch lợi nhuận Reference − Primary kèm paired bootstrap 1.000 lần.
 - Ghi run ID, commit SHA, dataset checksums, siêu tham số validation đã chọn, chỉ số test và các bảng vào MLflow/CSV. Không diễn giải giá trị p hay khoảng bootstrap như đã hiệu chỉnh cho nhiều phép so sánh.
 
