@@ -28,3 +28,7 @@ Khoảng tin cậy mô tả bất định trên mẫu Hillstrom và chưa hiệu
   - Tại ngân sách nhỏ (`5%`, `10%`, `20%`) trên `men vs control`, không chính sách uplift nào vượt `response_baseline` với KTC 95% không chứa 0; một số chính sách thấp hơn rõ (`uplift:t_learner` và `profit_uplift:t_learner` ở `5%`; `uplift:s_learner`, `uplift:class_transformation`, `uplift:causal_forest`, `profit_uplift:causal_forest` ở `10%`; `profit_uplift:s_learner`, `uplift:class_transformation`, `profit_uplift:class_transformation` ở `20%`). Ở `women vs control` tại `20%`, mọi KTC đều chứa 0.
   - Tại ngân sách `40%` và `50%` trên `men vs control`, `uplift:s_learner`, `uplift:t_learner`, `profit_uplift:t_learner` (ở `40%`–`50%`) và `uplift:causal_forest` (ở `50%`) vượt `response_baseline` với KTC dương (từ `+0,97` đến `+795,41`).
   - Tại `100%` trên `women vs control`, cả năm chính sách `profit_uplift` đều cao hơn `response_baseline` (KTC từ `+242,89` đến `+1.716,96`) nhờ cơ chế dừng ở ngưỡng $\Delta \hat{\Pi} > 0$, trong khi `men vs control` không có khác biệt có ý nghĩa ở `100%`.
+
+## Truy vết commit
+
+Ngày 24/12/2026, commit của lượt MLflow `aa361ffbc5fd4ea1bd5a1a7e27e9d622` là `bf3810867622d32fd40a7d57e1a532f7aeccd9e0`. Commit `cdce47c` trên main có cùng tree `b88495f61c1fdeb5d8fa38ef17c655672e2d7a13`. SHA trong MLflow được giữ theo lượt chạy thực tế.
