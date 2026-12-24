@@ -72,6 +72,8 @@ def compute_baseline_decile_check(
             c_grp = grp.loc[grp["treatment"] == 0, outcome_name]
             p_t = float(t_grp.mean())
             p_c = float(c_grp.mean())
+            se = np.sqrt(p_t * (1 - p_t) / len(t_grp) +
+                         p_c * (1 - p_c) / len(c_grp)) if len(t_grp) and len(c_grp) else np.nan
             rows.append({
                 "analysis_stage": "post_hoc_exploratory",
                 "pair": f"{treatment_group}_vs_control",
@@ -84,6 +86,7 @@ def compute_baseline_decile_check(
                 f"treated_{outcome_name}_rate": p_t,
                 f"control_{outcome_name}_rate": p_c,
                 "rate_diff": p_t - p_c,
+                "rate_diff_se": float(se),
                 "rate_ratio": (p_t / p_c) if p_c > 0 else np.nan,
             })
 
