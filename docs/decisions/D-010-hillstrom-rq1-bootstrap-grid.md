@@ -29,8 +29,12 @@ Khoảng tin cậy mô tả bất định trên mẫu Hillstrom và chưa hiệu
   - Tại ngân sách `40%` và `50%` trên `men vs control`, `uplift:s_learner`, `uplift:t_learner`, `profit_uplift:t_learner` (ở `40%`–`50%`) và `uplift:causal_forest` (ở `50%`) vượt `response_baseline` với KTC dương (từ `+0,97` đến `+795,41`).
   - Tại `100%` trên `women vs control`, cả năm chính sách `profit_uplift` đều cao hơn `response_baseline` (KTC từ `+242,89` đến `+1.716,96`) nhờ cơ chế dừng ở ngưỡng $\Delta \hat{\Pi} > 0$, trong khi `men vs control` không có khác biệt có ý nghĩa ở `100%`.
 
+## Bảng tổng hợp bổ sung (26/12/2026)
+
+`lab/reports/tables/hillstrom_modeling/hillstrom_rq1_bootstrap_summary.csv` ghép bảng bootstrap với số khách được chọn và ước lượng điểm, tạo bằng `lab/scripts/summarize_hillstrom_rq1_bootstrap.py`; không huấn luyện lại và không sửa tệp chính thức. Cột `difference_mean` của tệp bootstrap là trung bình bootstrap, không phải ước lượng điểm. Ở ngân sách `100%`, các chính sách `profit_uplift` chỉ chọn 16.823–22.967 khách ở cặp men và 6.026–20.036 khách ở cặp women, nên đây là phép so “chọn theo ngưỡng $\Delta \hat{\Pi} > 0$” với “gửi cho tất cả”, dưới giả định `m=10, c=0.05, delta=1`.
+
 ## Truy vết commit
 
-Ngày 24/12/2026, commit của lượt MLflow `aa361ffbc5fd4ea1bd5a1a7e27e9d622` là `bf3810867622d32fd40a7d57e1a532f7aeccd9e0`. Commit `cdce47c` trên main có cùng tree `b88495f61c1fdeb5d8fa38ef17c655672e2d7a13`. SHA trong MLflow được giữ theo lượt chạy thực tế.
+Ngày 24/12/2026, lịch sử nhánh `main` bị viết lại nên commit gốc của lượt chính thức không còn trên `main`; nội dung không đổi. Commit của lượt MLflow `aa361ffbc5fd4ea1bd5a1a7e27e9d622` là `bf3810867622d32fd40a7d57e1a532f7aeccd9e0`. Commit `cdce47c` trên main có cùng tree `b88495f61c1fdeb5d8fa38ef17c655672e2d7a13`. SHA trong MLflow được giữ theo lượt chạy thực tế.
 
 Tag `rq1-official-bf38108` trỏ tới commit gốc `bf3810867622d32fd40a7d57e1a532f7aeccd9e0` của lượt MLflow `aa361ffbc5fd4ea1bd5a1a7e27e9d622`.
