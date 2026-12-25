@@ -167,6 +167,15 @@ def _qini(y: np.ndarray, treatment: np.ndarray, score: np.ndarray) -> float:
     return float(qini_auc_score(y, score, treatment))
 
 
+def _uplift_at_budget(
+    y: np.ndarray, treatment: np.ndarray, score: np.ndarray, budget: float
+) -> float:
+    if budget == 1.0:
+        # scikit-uplift rejects k=1.0; selecting everyone gives the overall difference.
+        return float(y[treatment == 1].mean() - y[treatment == 0].mean())
+    return float(uplift_at_k(y, score, treatment, strategy="overall", k=budget))
+
+
 def _choose(scores: np.ndarray, budget: float, positive_only: bool = False) -> np.ndarray:
     n = len(scores)
     n_top = max(1, int(np.ceil(n * budget)))
@@ -361,8 +370,8 @@ def train_x5(
             metrics = {"qini_normalized": _qini(y_test, t_test, score),
                        "auuc_normalized": float(uplift_auc_score(y_test, score, t_test))}
             for budget in X5_BUDGETS:
-                metrics[f"uplift_at_{int(budget * 100)}pct"] = float(
-                    uplift_at_k(y_test, score, t_test, strategy="overall", k=budget)
+                metrics[f"uplift_at_{int(budget * 100)}pct"] = _uplift_at_budget(
+                    y_test, t_test, score, budget
                 )
             rq2_rows.append({"config": config, "learner": learner,
                              "n_test": len(test_idx), **metrics})
