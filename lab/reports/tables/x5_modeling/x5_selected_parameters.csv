@@ -1,0 +1,13 @@
+config,learner,validation_qini,n_estimators,learning_rate,num_leaves,min_child_samples,reg_lambda
+primary,response_baseline,-0.011082008207026397,200,0.05,15,50,1.0
+primary,s_learner,0.00990859563914607,200,0.05,7,50,1.0
+primary,t_learner,0.012137974792762646,200,0.05,7,50,1.0
+primary,x_learner,0.008808840550522936,100,0.05,7,50,1.0
+primary,class_transformation,0.009336204289033301,100,0.05,7,50,1.0
+primary,causal_forest,0.008268348013995489,200,0.05,15,50,1.0
+reference,response_baseline,-0.01018359977811525,200,0.05,7,50,1.0
+reference,s_learner,0.012887067503667943,100,0.05,7,50,1.0
+reference,t_learner,0.014923722954821018,200,0.05,7,50,1.0
+reference,x_learner,0.013337124850502976,100,0.05,15,50,1.0
+reference,class_transformation,0.011112650262961972,100,0.05,7,50,1.0
+reference,causal_forest,0.006234433176454311,200,0.05,15,50,1.0

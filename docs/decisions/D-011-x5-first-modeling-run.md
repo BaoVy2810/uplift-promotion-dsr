@@ -1,6 +1,6 @@
 # D-011: Cấu hình lượt mô hình X5 đầu tiên
 
-Ngày: 24/12/2026 | Trạng thái: Accepted cho lượt X5 chính thức từ 28/12/2026; chưa có kết quả huấn luyện
+Ngày: 24/12/2026 | Trạng thái: Accepted; lượt X5 chính thức hoàn tất ngày 28/12/2026
 
 ## Căn cứ và phạm vi
 
@@ -25,3 +25,10 @@ G-23.12.26 Mục 2 yêu cầu bắt đầu X5 sau Hillstrom, dựng cấu hình 
 ## Tệp dự kiến
 
 Code: `lab/src/uplift_lab/x5_modeling.py`, `lab/scripts/train_x5.py`. Kết quả tổng hợp nằm trong `lab/reports/tables/x5_modeling/`. Script phải dừng nếu working tree không sạch. Chạy lượt chính thức từ commit chứa D-011 và code này, bắt đầu từ 28/12/2026 theo lịch G-23.12.26.
+
+## Lượt chính thức 28/12/2026
+
+- MLflow `914db85e1f5444f4aec2c93584b8c9b0` (FINISHED); commit sạch `b005030e6938ed26a33c4c5a9b92ae87a6a03da0`.
+- SHA-256: clients `0135e7a3dfb2174c0fff4033cc895c070794e3c19bf5a6b2a685f4acde32e7ba`; purchases `a9e132e3dde95655a0074622bb93af0616b7c4f047e71c4ce7322e2fe6d262c1`; uplift_train `ae3dc4c17e98426fa4233fa03421328d259b8720e56ad0380b260ca2edd19bd4`.
+- Split 120.023 / 40.008 / 40.008. Đã xuất bảng validation, tham số, RQ1, RQ2, decile, fairness và paired bootstrap trong thư mục kết quả. Hai mức delta 0,5 và 1 có đủ 1.000 lượt bootstrap hợp lệ mỗi dòng.
+- Qini chuẩn hóa trên test của Primary nằm trong khoảng −0,00594 đến 0,01016 (gồm response baseline và các learner); Reference từ −0,00626 đến 0,01039. Đây là mô tả kết quả test, không dùng để chọn mô hình.
