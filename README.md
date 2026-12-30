@@ -69,7 +69,7 @@ Dataset sources, licenses, preprocessing procedures, and limitations are documen
 - MLflow
 - JupyterLab
 
-SHAP interpretation is not used for Criteo because its features are anonymous. Any fairness sensitivity analysis involving X5 age/gender remains a proposed offline comparison in D-007, not an approved targeting policy.
+SHAP interpretation is not used for Criteo because its features are anonymous. The X5 comparison with age/gender (D-007, Accepted) is an offline sensitivity analysis, not an approved targeting policy.
 
 ### Application (Planned)
 
@@ -208,7 +208,7 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 | `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed |
 | `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Completed on 200,039 labeled customers; includes RFM and `first_redeem_date` audit |
 | `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | v2.1 verified; full-data rates, outcomes, ATE and SMD; 10% sample for quick balance/heterogeneity checks |
-| Modeling scripts | Cross-fitted Hillstrom RQ2 and RQ1 experiments | Initial runs completed; X5 is next |
+| Modeling scripts | Hillstrom RQ2 and RQ1 (cross-fitted), X5 (locked test set), X5 post-hoc comparisons | Hillstrom and X5 runs completed; D-012 post-hoc run pending |
 
 Before running the notebooks:
 
@@ -230,7 +230,7 @@ conda activate uplift-promotion-dsr
 python lab/scripts/train_hillstrom.py
 ```
 
-The script logs an MLflow run to the local, git-ignored SQLite database `mlflow.db` (artifacts under `mlartifacts/`) and writes per-seed metrics, a five-seed summary, and decile diagnostics under `lab/reports/tables/hillstrom_modeling/`.
+The script logs an MLflow run to the local, git-ignored SQLite database `mlflow.db` (artifacts under `mlruns/`) and writes per-seed metrics, a five-seed summary, and decile diagnostics under `lab/reports/tables/hillstrom_modeling/`.
 
 The Hillstrom RQ1 policy evaluation trains conversion models with the same cross-fitting design, averages each customer's out-of-fold scores over five seeds, and compares random, purchase-probability (response baseline), uplift, and profit-driven uplift policies. It evaluates conversion profit and observed gross incremental spend on the registered cost grid. A paired 1,000-replicate bootstrap covers every registered budget at the 18/12 reference point `c=0.05`, `delta=1`; the other cost cells stay point estimates. The script records the git commit and stops unless the worktree is clean:
 
@@ -239,7 +239,7 @@ conda activate uplift-promotion-dsr
 python lab/scripts/train_hillstrom_rq1.py
 ```
 
-Outputs are `hillstrom_rq1_policy_metrics.csv` and `hillstrom_rq1_paired_bootstrap.csv` in `lab/reports/tables/hillstrom_modeling/`. The decision record documents the bootstrap reference and why spend is reported as gross incremental spend rather than net profit. Review the results before starting the X5 run; the analysis plan v2.8 remains locked.
+Outputs are `hillstrom_rq1_policy_metrics.csv` and `hillstrom_rq1_paired_bootstrap.csv` in `lab/reports/tables/hillstrom_modeling/`. The decision record documents the bootstrap reference and why spend is reported as gross incremental spend rather than net profit. The analysis plan v2.8 remains locked.
 
 The X5 run is specified in D-011 and uses the fixed 60/20/20 split, two D-007 fairness configurations, validation-only hyperparameter selection, and a locked test set. Its script refuses to run from a dirty worktree. Start the official run from a clean commit containing D-011 and the X5 code:
 
@@ -248,7 +248,16 @@ conda activate uplift-promotion-dsr
 python lab/scripts/train_x5.py
 ```
 
-The run writes validation choices, test metrics, uplift-decile diagnostics, policy results, subgroup fairness results, and paired bootstrap intervals to `lab/reports/tables/x5_modeling/`; raw data and row-level predictions stay local. G-23.12.26 schedules the official X5 run from 28/12/2026.
+The run writes validation choices, test metrics, uplift-decile diagnostics, policy results, subgroup fairness results, and paired bootstrap intervals to `lab/reports/tables/x5_modeling/`; raw data and row-level predictions stay local. The official run was completed on 28/12/2026; see D-011.
+
+D-012 adds two post-hoc X5 comparisons: uplift against random, and profit-driven uplift against uplift. The script refits the learners with the parameters selected in D-011, stops if the policies differ from the official RQ1 table, and also requires a clean worktree:
+
+```bash
+conda activate uplift-promotion-dsr
+python lab/scripts/compare_x5_policies.py
+```
+
+It writes `x5_posthoc_policy_comparisons.csv` to `lab/reports/tables/x5_modeling/`.
 
 ## 10. Reproducibility
 
@@ -272,7 +281,7 @@ Reusable functions should be implemented in `lab/src/uplift_lab/` rather than du
 - Personal access tokens, passwords, API keys, and `.env` files must not be committed.
 - Research datasets are kept separate from the application's MongoDB database.
 - The application is designed to minimize collected customer information and support consent management.
-- The proposed primary targeting policy excludes sensitive attributes. D-007 proposes an offline comparison with and without age/gender to quantify the observed-profit difference; Thầy's confirmation is still needed before locking that design. The comparison model is not a deployable targeting policy.
+- The proposed primary targeting policy excludes sensitive attributes. D-007 (Accepted) defines an offline X5 comparison with and without age/gender to quantify the observed-profit difference. The comparison model is not a deployable targeting policy.
 
 ## 12. Git Workflow and Code Conventions
 
@@ -293,7 +302,7 @@ Key principles:
 
 ## 13. Current Research Status
 
-**Current phase:** Initial Hillstrom modeling; RQ2 and RQ1 runs are recorded, with X5 modeling next.
+**Current phase:** Hillstrom and X5 runs are recorded; the D-012 post-hoc comparisons and Criteo modeling are next.
 
 | Workstream | Current status |
 |---|---|
@@ -307,7 +316,7 @@ Key principles:
 | Analysis plan | v2.8 locked and tagged before model training |
 | Hillstrom RQ2 | Initial cross-fitted `visit` run complete; see D-008 and MLflow |
 | Hillstrom RQ1 | Cross-fitted policy comparison; paired bootstrap across the budget grid at `c=0.05`, `delta=1` (D-010); see D-009 and MLflow |
-| X5 modeling | D-011 and training script prepared; official clean-commit run scheduled from 28/12/2026 |
+| X5 modeling | Official run completed on 28/12/2026 (D-011); D-012 post-hoc comparisons implemented, official run pending |
 | Criteo modeling | Not started; follows X5 |
 | RQ3 artefact and expert evaluation | Protocol documented; artefact build and evaluation have not started |
 | Web application | Not started |
