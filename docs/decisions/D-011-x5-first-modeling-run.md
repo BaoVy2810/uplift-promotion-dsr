@@ -31,4 +31,17 @@ Code: `lab/src/uplift_lab/x5_modeling.py`, `lab/scripts/train_x5.py`. Kết qu�
 - MLflow `914db85e1f5444f4aec2c93584b8c9b0` (FINISHED); commit sạch `b005030e6938ed26a33c4c5a9b92ae87a6a03da0`.
 - SHA-256: clients `0135e7a3dfb2174c0fff4033cc895c070794e3c19bf5a6b2a685f4acde32e7ba`; purchases `a9e132e3dde95655a0074622bb93af0616b7c4f047e71c4ce7322e2fe6d262c1`; uplift_train `ae3dc4c17e98426fa4233fa03421328d259b8720e56ad0380b260ca2edd19bd4`.
 - Split 120.023 / 40.008 / 40.008. Đã xuất bảng validation, tham số, RQ1, RQ2, decile, fairness và paired bootstrap trong thư mục kết quả. Hai mức delta 0,5 và 1 có đủ 1.000 lượt bootstrap hợp lệ mỗi dòng.
-- Qini chuẩn hóa trên test của Primary nằm trong khoảng −0,00594 đến 0,01016 (gồm response baseline và các learner); Reference từ −0,00626 đến 0,01039. Đây là mô tả kết quả test, không dùng để chọn mô hình.
+- Primary: các learner có Qini chuẩn hóa 0,0043–0,0102; random 0,0009; response baseline −0,0059. Reference: các learner có Qini chuẩn hóa 0,0047–0,0104; random 0,0009; response baseline −0,0063. Không gộp các nhóm kết quả này thành một khoảng chung.
+- Uplift@5% của các learner ở Primary là 0,072–0,106, so với tác động trung bình test 0,033; tức nhóm 5% đầu có tác động quan sát cao gấp khoảng 2–3 lần tác động trung bình.
+- Phần thưởng của uplift, dù nhỏ về giá trị tuyệt đối, có tín hiệu xếp hạng dương. Response baseline thua random ở mọi ngân sách dưới 100%; ở δ=0,5 và ngân sách 20%, response baseline cho lợi nhuận −3.700, trong khi chính sách xếp hạng ngẫu nhiên +261. Kết quả cho thấy targeting theo xác suất mua có thể chọn khách chắc mua và làm mất lợi nhuận do chiết khấu.
+- Tại δ=1, gửi cho tất cả khách lỗ 14.168; profit-uplift chọn 4.310–8.053 khách (11–20% tập test) và bốn learner có lãi 207–1.266; T-learner lỗ 458 nhưng ít lỗ hơn gửi cho tất cả. Tại δ=0,5, profit-uplift chọn 16.500–17.876 khách (41–45%) và cả năm learner có lãi 511–3.150.
+- Với δ=5, CSV có 42 ô lợi nhuận `NaN`, tất cả ở các chính sách profit-uplift T/X-Learner khi tập chọn không có đủ cả treatment lẫn control. Primary T-learner có trường hợp chọn 2 khách và `NaN`. Đây là lợi nhuận không xác định, không thay bằng 0 hoặc diễn giải như ước lượng hợp lệ.
+
+## Bổ sung sau lượt chính thức
+
+Hai phép so sánh sau là hậu nghiệm, không thuộc các giả thuyết đã đăng ký trước lượt chính thức X5:
+
+1. uplift so với random;
+2. profit-uplift so với uplift.
+
+Chúng được ghi đầy đủ trong D-012 để phân biệt giá trị xếp hạng uplift khỏi giá trị tránh khách sure-things, và để kiểm tra phần giá trị thêm của tối ưu lợi nhuận. Không xem test X5 như cơ sở để bổ sung hoặc đổi các giả thuyết đã đăng ký trước.
