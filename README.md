@@ -208,7 +208,7 @@ Research notebooks are organized sequentially under `lab/notebooks/`.
 | `01_hillstrom_eda.ipynb` | Exploratory data analysis of Hillstrom | Completed |
 | `02_x5_eda.ipynb` | Exploratory data analysis of X5 RetailHero | Completed on 200,039 labeled customers; includes RFM and `first_redeem_date` audit |
 | `03_criteo_eda.ipynb` | Exploratory data analysis of Criteo | v2.1 verified; full-data rates, outcomes, ATE and SMD; 10% sample for quick balance/heterogeneity checks |
-| Modeling scripts | Hillstrom RQ2 and RQ1 (cross-fitted), X5 (locked test set), X5 post-hoc comparisons | Hillstrom and X5 runs completed; D-012 post-hoc run pending |
+| Modeling scripts | Hillstrom RQ2 and RQ1 (cross-fitted), X5 (locked test set), X5 post-hoc comparisons | Hillstrom and X5 runs completed, including the D-012 post-hoc run |
 
 Before running the notebooks:
 
@@ -302,7 +302,7 @@ Key principles:
 
 ## 13. Current Research Status
 
-**Current phase:** Hillstrom and X5 runs are recorded; the D-012 post-hoc comparisons and Criteo modeling are next.
+**Current phase:** Hillstrom and X5 runs are recorded, including the D-012 post-hoc comparisons; Criteo modeling is next.
 
 | Workstream | Current status |
 |---|---|
@@ -316,7 +316,7 @@ Key principles:
 | Analysis plan | v2.8 locked and tagged before model training |
 | Hillstrom RQ2 | Initial cross-fitted `visit` run complete; see D-008 and MLflow |
 | Hillstrom RQ1 | Cross-fitted policy comparison; paired bootstrap across the budget grid at `c=0.05`, `delta=1` (D-010); see D-009 and MLflow |
-| X5 modeling | Official run completed on 28/12/2026 (D-011); D-012 post-hoc comparisons implemented, official run pending |
+| X5 modeling | Official run completed on 28/12/2026 (D-011); D-012 post-hoc comparisons completed on 31/12/2026 |
 | Criteo modeling | Not started; follows X5 |
 | RQ3 artefact and expert evaluation | Protocol documented; artefact build and evaluation have not started |
 | Web application | Not started |
